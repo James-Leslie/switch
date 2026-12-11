@@ -7,26 +7,24 @@ menu bar.
 
 ## Switch
 
-Hold **⌘** and press **Tab** as usual. Apps with more than one window show how many, and
-the selected app's windows are listed under the row of apps:
+<img src="docs/switching.gif" width="640" alt="Animation: holding Command and pressing Tab brings up a row of app icons. Tab moves to an app with three windows, which are listed underneath; the down arrow moves through them, and letting go of Command brings the chosen window to the front.">
 
-- **Tab** / **⇧Tab** or **←** / **→** move between apps
-- **↑** / **↓** move between the selected app's windows
-- let go of **⌘** to switch to that window; **Esc** cancels
+Hold **⌘** and press **Tab**, as always. An app with several windows shows how many, and
+lists them underneath: **↑** and **↓** choose one. Let go of **⌘** to go to it.
 
-A quick ⌘Tab still flips straight back to the last app, without the panel appearing.
-Minimised windows are listed too, and come back when chosen. You can also click an app or
-a window.
+**Tab** and **⇧Tab**, or **←** and **→**, move between apps, and **Esc** cancels. A quick
+⌘Tab still flips straight back to the app you were in.
 
 ## Snap
 
-**⌘←** snaps the front window to the left half of its screen, **⌘→** to the right.
+<img src="docs/snapping.gif" width="640" alt="Animation: Command and the left arrow snap a window to the left half of the screen, and Command and the right arrow put it back. The same again to the right half, and back.">
 
-- Snap a window towards the other side and it goes back to the size and place it had.
-- Snap it again towards the side it's already on and it moves to the next display.
+**⌘←** snaps the front window to the left half of its screen, and **⌘→** to the right.
+Snap it back the other way and it returns to where it was. Snap it the same way again and
+it moves on to the next display.
 
-⌘← and ⌘→ also move to the start and end of a line when typing. If you'd rather keep that,
-choose **⌃⌥← and ⌃⌥→** under **Snap Shortcuts** in the menu.
+⌘← and ⌘→ also move through text. To keep them for that, choose **⌃⌥← and ⌃⌥→** under
+**Snap Shortcuts** in Switch's menu.
 
 ## Install
 
@@ -36,15 +34,15 @@ Needs macOS 26 or later and the Command Line Tools (`xcode-select --install`).
     cd switch
     make install
 
-Allow Switch under **System Settings → Privacy & Security → Accessibility**. Until you do,
-macOS's own ⌘-Tab carries on as normal.
+Then allow Switch under **System Settings → Privacy & Security → Accessibility**, which is
+what lets it see and move windows.
 
 ## Good to know
 
-- Switch watches the keyboard only for the keys above. It keeps nothing and sends nothing
-  anywhere; it never uses the network.
-- macOS has no official way to replace ⌘-Tab, so Switch turns the built-in switcher off
-  with an undocumented system call while it runs, and back on when it quits. If Switch is
-  force-quit or crashes, ⌘-Tab does nothing until you open Switch again or log out.
+- Switch never reads what you type. macOS tells it when one of its own shortcuts is
+  pressed, and nothing else.
+- While it runs, Switch stands in for macOS's own ⌘-Tab, and hands it back when it quits.
+  macOS has no official way to do that, so it uses an undocumented one. If Switch is ever
+  force-quit, open it again or log out to get ⌘-Tab back.
 - Only windows on the current desktop are listed. Choosing an app whose windows are on
   another desktop takes you there.
