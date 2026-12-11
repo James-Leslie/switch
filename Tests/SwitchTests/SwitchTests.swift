@@ -85,42 +85,41 @@ import Testing
         #expect(right.maxX == area.maxX)
     }
 
-    @Test func aFloatingWindowSnapsToThatHalf() {
-        let target = Snapping.target(.left, frame: floating, screens: [laptop], savedFrame: nil)
-        #expect(target == CGRect(x: 0, y: 25, width: 720, height: 875))
+    private func move(_ side: SnapSide, from frame: CGRect, on screens: [CGRect], saved: CGRect? = nil) -> Snapping.Move? {
+        Snapping.move(side, frame: frame, screens: screens, savedFrame: saved)
+    }
+
+    @Test func aFloatingWindowSnapsToThatHalfAndIsKept() {
+        let move = move(.left, from: floating, on: [laptop])
+        #expect(move == .init(frame: CGRect(x: 0, y: 25, width: 720, height: 875), savedFrame: floating))
     }
 
     @Test func snappingTheOtherWayRestoresTheWindow() {
-        let right = Snapping.half(.right, of: laptop)
-        let target = Snapping.target(.left, frame: right, screens: [laptop], savedFrame: floating)
-        #expect(target == floating)
+        let move = move(.left, from: Snapping.half(.right, of: laptop), on: [laptop], saved: floating)
+        #expect(move == .init(frame: floating, savedFrame: nil))
     }
 
     @Test func withNothingToRestoreItCrossesToTheOtherHalf() {
-        let right = Snapping.half(.right, of: laptop)
-        let target = Snapping.target(.left, frame: right, screens: [laptop], savedFrame: nil)
-        #expect(target == Snapping.half(.left, of: laptop))
+        let move = move(.left, from: Snapping.half(.right, of: laptop), on: [laptop])
+        #expect(move == .init(frame: Snapping.half(.left, of: laptop), savedFrame: nil))
     }
 
-    @Test func snappingAgainMovesToTheNextDisplay() {
-        let left = Snapping.half(.left, of: laptop)
-        let target = Snapping.target(.left, frame: left, screens: [laptop, external], savedFrame: nil)
-        #expect(target == Snapping.half(.right, of: external))
+    @Test func snappingAgainMovesToTheNextDisplayAndStaysRestorable() {
+        let move = move(.left, from: Snapping.half(.left, of: laptop), on: [laptop, external], saved: floating)
+        #expect(move == .init(frame: Snapping.half(.right, of: external), savedFrame: floating))
     }
 
     @Test func snappingAgainWithNoDisplayThatWayStays() {
-        let left = Snapping.half(.left, of: laptop)
-        #expect(Snapping.target(.left, frame: left, screens: [laptop], savedFrame: nil) == nil)
-        let right = Snapping.half(.right, of: laptop)
-        #expect(Snapping.target(.right, frame: right, screens: [laptop, external], savedFrame: nil) == nil)
+        #expect(move(.left, from: Snapping.half(.left, of: laptop), on: [laptop]) == nil)
+        #expect(move(.right, from: Snapping.half(.right, of: laptop), on: [laptop, external]) == nil)
     }
 
     @Test func aWindowRestoredOnAnotherDisplayKeepsItsSizeThere() {
         // Snapped from the laptop over to the external display, then back out.
-        let right = Snapping.half(.right, of: external)
-        let target = Snapping.target(.left, frame: right, screens: [laptop, external], savedFrame: floating)
-        #expect(target?.size == floating.size)
-        #expect(target.map { external.contains($0) } == true)
+        let move = move(.left, from: Snapping.half(.right, of: external), on: [laptop, external], saved: floating)
+        #expect(move?.frame.size == floating.size)
+        #expect(move.map { external.contains($0.frame) } == true)
+        #expect(move?.savedFrame == nil)
     }
 
     @Test func windowsThatFallShortOfTheHalfStillCountAsSnapped() {
@@ -145,101 +144,69 @@ import Testing
     }
 }
 
-@Suite struct KeyVerdictTests {
-    typealias Press = KeyboardTap.KeyPress
-
-    private func verdict(_ kind: Press.Kind, _ key: Int, _ modifiers: CGEventFlags, switching: Bool = false,
-                         isRepeat: Bool = false, snapKeys: SnapKeys = .command) -> KeyboardTap.Verdict {
-        KeyboardTap.verdict(
-            on: Press(kind: kind, key: key, modifiers: modifiers, isRepeat: isRepeat),
-            isSwitching: switching, snapKeys: snapKeys)
+@Suite struct ShortcutsTests {
+    private func action(_ key: Int, _ modifiers: Int, in shortcuts: [Shortcuts.Shortcut]) -> Shortcuts.Action? {
+        shortcuts.first { $0.key == key && $0.modifiers == modifiers }?.action
     }
 
-    @Test func commandTabOpensTheSwitcher() {
-        let result = verdict(.down, kVK_Tab, .maskCommand)
-        #expect(result == .init(swallow: true, action: .switcher(.nextApp), isSwitching: true))
-    }
-
-    @Test func shiftGoesBackwards() {
-        let result = verdict(.down, kVK_Tab, [.maskCommand, .maskShift])
-        #expect(result.action == .switcher(.previousApp))
-    }
-
-    @Test func otherTabsAreLeftAlone() {
-        #expect(verdict(.down, kVK_Tab, []) == .init(isSwitching: false))
-        #expect(verdict(.down, kVK_Tab, [.maskControl]) == .init(isSwitching: false))
-        #expect(verdict(.down, kVK_Tab, [.maskCommand, .maskAlternate]) == .init(isSwitching: false))
-    }
-
-    @Test func arrowsBelongToTheSwitcherWhileItIsOpen() {
-        // Arrow keys arrive with the Fn and keypad flags set as well.
-        let arrowFlags: CGEventFlags = [.maskCommand, .maskSecondaryFn, .maskNumericPad]
-        #expect(verdict(.down, kVK_DownArrow, arrowFlags, switching: true)
-            == .init(swallow: true, action: .switcher(.nextWindow), isSwitching: true))
-        #expect(verdict(.down, kVK_UpArrow, arrowFlags, switching: true).action == .switcher(.previousWindow))
-        // With the switcher open, ⌘← moves between apps rather than snapping.
-        #expect(verdict(.down, kVK_LeftArrow, arrowFlags, switching: true).action == .switcher(.previousApp))
-        #expect(verdict(.down, kVK_RightArrow, arrowFlags, switching: true).action == .switcher(.nextApp))
-    }
-
-    @Test func otherKeysGoNowhereWhileSwitching() {
-        let result = verdict(.down, kVK_ANSI_Q, .maskCommand, switching: true)
-        #expect(result == .init(swallow: true, action: nil, isSwitching: true))
-    }
-
-    @Test func lettingGoOfCommandPicks() {
-        let result = verdict(.modifiers, kVK_Command, [], switching: true)
-        #expect(result == .init(swallow: false, action: .switcher(.commit), isSwitching: false))
-        // Letting go of Shift, with ⌘ still down, doesn't.
-        #expect(verdict(.modifiers, kVK_Shift, .maskCommand, switching: true)
-            == .init(isSwitching: true))
-    }
-
-    @Test func escapeCancelsAndReturnPicks() {
-        #expect(verdict(.down, kVK_Escape, .maskCommand, switching: true)
-            == .init(swallow: true, action: .switcher(.cancel), isSwitching: false))
-        #expect(verdict(.down, kVK_Return, .maskCommand, switching: true)
-            == .init(swallow: true, action: .switcher(.commit), isSwitching: false))
-    }
-
-    /// If ⌘ going up was never seen, the next key must get through, not be swallowed for
-    /// ever.
-    @Test func neverKeepsTheKeyboardWithoutCommandHeld() {
-        for key in [kVK_ANSI_A, kVK_Space, kVK_DownArrow, kVK_Escape, kVK_Return] {
-            let result = verdict(.down, key, [], switching: true)
-            #expect(result == .init(swallow: false, action: .switcher(.commit), isSwitching: false))
+    @Test func commandTabIsAlwaysHeld() {
+        for switching in [false, true] {
+            let held = Shortcuts.shortcuts(whileSwitching: switching, snapKeys: .command)
+            #expect(action(kVK_Tab, cmdKey, in: held) == .switcher(.nextApp))
+            #expect(action(kVK_Tab, cmdKey | shiftKey, in: held) == .switcher(.previousApp))
         }
     }
 
-    @Test func commandArrowsSnap() {
-        let arrowFlags: CGEventFlags = [.maskCommand, .maskSecondaryFn, .maskNumericPad]
-        #expect(verdict(.down, kVK_LeftArrow, arrowFlags)
-            == .init(swallow: true, action: .snap(.left), isSwitching: false))
-        #expect(verdict(.down, kVK_RightArrow, arrowFlags).action == .snap(.right))
+    @Test func commandArrowsSnapUntilTheSwitcherOpens() {
+        let idle = Shortcuts.shortcuts(whileSwitching: false, snapKeys: .command)
+        #expect(action(kVK_LeftArrow, cmdKey, in: idle) == .snap(.left))
+        #expect(action(kVK_RightArrow, cmdKey, in: idle) == .snap(.right))
+
+        let switching = Shortcuts.shortcuts(whileSwitching: true, snapKeys: .command)
+        #expect(action(kVK_LeftArrow, cmdKey, in: switching) == .switcher(.previousApp))
+        #expect(action(kVK_RightArrow, cmdKey, in: switching) == .switcher(.nextApp))
+        #expect(action(kVK_UpArrow, cmdKey, in: switching) == .switcher(.previousWindow))
+        #expect(action(kVK_DownArrow, cmdKey, in: switching) == .switcher(.nextWindow))
+        #expect(action(kVK_Return, cmdKey, in: switching) == .switcher(.commit))
+        #expect(action(kVK_Escape, cmdKey, in: switching) == .switcher(.cancel))
     }
 
-    @Test func aHeldSnapKeySnapsOnce() {
-        let result = verdict(.down, kVK_LeftArrow, .maskCommand, isRepeat: true)
-        #expect(result == .init(swallow: true, action: nil, isSwitching: false))
+    /// Outside the switcher, only ⌘Tab and the two snap keys are taken from other apps.
+    @Test func nothingElseIsHeldWhileIdle() {
+        #expect(Shortcuts.shortcuts(whileSwitching: false, snapKeys: .command).count == 4)
+        #expect(Shortcuts.shortcuts(whileSwitching: false, snapKeys: .controlOption).count == 4)
     }
 
-    @Test func textSelectionShortcutsAreLeftAlone() {
-        // ⌘⇧← selects to the start of the line; ⌥← moves by a word; plain arrows move.
-        #expect(verdict(.down, kVK_LeftArrow, [.maskCommand, .maskShift]) == .init(isSwitching: false))
-        #expect(verdict(.down, kVK_LeftArrow, [.maskAlternate]) == .init(isSwitching: false))
-        #expect(verdict(.down, kVK_LeftArrow, []) == .init(isSwitching: false))
-        #expect(verdict(.down, kVK_UpArrow, .maskCommand) == .init(isSwitching: false))
-    }
-
+    /// With the other snap keys chosen, ⌘← and ⌘→ go on moving through text.
     @Test func theOtherSnapKeysLeaveCommandArrowsToTheApp() {
-        #expect(verdict(.down, kVK_LeftArrow, .maskCommand, snapKeys: .controlOption) == .init(isSwitching: false))
-        #expect(verdict(.down, kVK_LeftArrow, [.maskControl, .maskAlternate], snapKeys: .controlOption).action
-            == .snap(.left))
+        let idle = Shortcuts.shortcuts(whileSwitching: false, snapKeys: .controlOption)
+        #expect(action(kVK_LeftArrow, cmdKey, in: idle) == nil)
+        #expect(action(kVK_LeftArrow, controlKey | optionKey, in: idle) == .snap(.left))
+        #expect(action(kVK_RightArrow, controlKey | optionKey, in: idle) == .snap(.right))
     }
 
-    @Test func keyUpsOnlyFollowTheirKeyDowns() {
-        #expect(verdict(.up, kVK_Tab, .maskCommand, switching: true).swallow)
-        #expect(!verdict(.up, kVK_Tab, [], switching: false).swallow)
-        #expect(!verdict(.up, kVK_ANSI_A, .maskCommand, switching: true).swallow)
+    @Test func theSwitchersKeysWorkWithShiftStillDown() {
+        let switching = Shortcuts.shortcuts(whileSwitching: true, snapKeys: .command)
+        #expect(action(kVK_DownArrow, cmdKey | shiftKey, in: switching) == .switcher(.nextWindow))
+        #expect(action(kVK_Escape, cmdKey | shiftKey, in: switching) == .switcher(.cancel))
+    }
+
+    /// ⌘Q and ⌘H must not reach the app in front while the switcher is open.
+    @Test func quitAndHideAreSwallowedWhileSwitching() {
+        let switching = Shortcuts.shortcuts(whileSwitching: true, snapKeys: .command)
+        #expect(action(kVK_ANSI_Q, cmdKey, in: switching) == .nothing)
+        #expect(action(kVK_ANSI_H, cmdKey, in: switching) == .nothing)
+        let idle = Shortcuts.shortcuts(whileSwitching: false, snapKeys: .command)
+        #expect(action(kVK_ANSI_Q, cmdKey, in: idle) == nil)
+    }
+
+    @Test func noKeyIsHeldTwice() {
+        for switching in [false, true] {
+            for snapKeys in SnapKeys.allCases {
+                let held = Shortcuts.shortcuts(whileSwitching: switching, snapKeys: snapKeys)
+                let combos = Set(held.map { "\($0.key)+\($0.modifiers)" })
+                #expect(combos.count == held.count)
+            }
+        }
     }
 }

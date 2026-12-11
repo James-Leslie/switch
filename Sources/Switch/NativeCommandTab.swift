@@ -1,7 +1,7 @@
 import Foundation
 
-/// macOS's own ⌘-Tab. The Dock takes ⌘Tab before any app sees it, so Switch turns the
-/// Dock's switcher off while its own is running and back on when it stops.
+/// macOS's own ⌘-Tab. The Dock takes ⌘Tab before any app can, so `Shortcuts` turns the
+/// Dock's switcher off when it starts and back on when it stops.
 ///
 /// There is no public way to do this. It uses the private CoreGraphics call that AltTab and
 /// similar apps use, looked up when the app runs, so that a macOS without it simply leaves

@@ -3,6 +3,8 @@ import AppKit
 /// The floating panel the switcher shows: glass, in the middle of the screen with the
 /// pointer. It never takes focus, so the app in front keeps it until a choice is made.
 final class SwitcherPanel {
+    static let cornerRadius: CGFloat = 28
+
     private let panel: NSPanel
     private let view = SwitcherView()
 
@@ -22,18 +24,16 @@ final class SwitcherPanel {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
 
         let glass = NSGlassEffectView()
-        glass.cornerRadius = 28
+        glass.cornerRadius = Self.cornerRadius
         glass.contentView = view
-        view.autoresizingMask = [.width, .height]
         panel.contentView = glass
         view.onPick = onPick
     }
 
-    var isVisible: Bool { panel.isVisible }
-
     func present(_ items: [SwitcherView.Item], selection: SwitcherSelection) {
-        let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
-            ?? NSScreen.main ?? NSScreen.screens[0]
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
+            ?? NSScreen.main
+        else { return }
         let area = screen.visibleFrame
         let size = view.load(items, selection: selection, maxWidth: area.width - 80)
         let frame = CGRect(
@@ -77,7 +77,7 @@ final class SwitcherView: NSView {
 
     var onPick: (_ app: Int, _ window: Int) -> Void = { _, _ in }
     var selection = SwitcherSelection(windowCounts: []) {
-        didSet { needsDisplay = true }
+        didSet { if selection != oldValue { needsDisplay = true } }
     }
 
     private var items: [Item] = []
@@ -93,13 +93,14 @@ final class SwitcherView: NSView {
     /// selected, so the panel doesn't jump about while switching.
     func load(_ items: [Item], selection: SwitcherSelection, maxWidth: CGFloat) -> CGSize {
         self.items = items
+        needsDisplay = true
         let padding = Self.padding
         let fit = ((maxWidth - 2 * padding) / CGFloat(max(items.count, 1))).rounded(.down)
         tile = min(Self.largestTile, max(Self.smallestTile, fit))
         rows = min(Self.mostRows, max(1, items.map(\.windows.count).max() ?? 1))
         self.selection = selection
         let width = max(Self.listWidth, tile * CGFloat(items.count)) + 2 * padding
-        return CGSize(width: width.rounded(.up), height: rowRect(rows - 1).maxY + padding - 4)
+        return CGSize(width: width.rounded(.up), height: rowRect(rows - 1).maxY + padding)
     }
 
     // MARK: Layout (top-left origin)
@@ -134,14 +135,8 @@ final class SwitcherView: NSView {
         guard items.indices.contains(selection.app) else { return }
         let item = items[selection.app]
 
-        let name = nameRect
-        if item.windows.count > 1 {
-            let count = "\(item.windows.count) windows"
-            drawText(count, in: name.insetBy(dx: 10, dy: 0), font: .systemFont(ofSize: 11),
-                     color: .tertiaryLabelColor, alignment: .right)
-        }
-        drawText(item.name, in: name.insetBy(dx: 10, dy: 0).divided(atDistance: name.width - 110, from: .minXEdge).slice,
-                 font: .systemFont(ofSize: 13, weight: .semibold), color: .labelColor)
+        drawText(item.name, in: nameRect.insetBy(dx: 10, dy: 0), font: .systemFont(ofSize: 13, weight: .semibold),
+                 color: .labelColor)
 
         guard !item.windows.isEmpty else {
             drawText("No windows on this desktop", in: rowRect(0).insetBy(dx: 10, dy: 0), font: .systemFont(ofSize: 13),
@@ -156,8 +151,7 @@ final class SwitcherView: NSView {
 
     private func drawTile(_ item: Item, in rect: CGRect, isSelected: Bool) {
         if isSelected {
-            NSColor.labelColor.withAlphaComponent(0.12).setFill()
-            NSBezierPath(roundedRect: rect.insetBy(dx: 4, dy: 4), xRadius: 16, yRadius: 16).fill()
+            fill(rect.insetBy(dx: 4, dy: 4), radius: 16, color: .labelColor.withAlphaComponent(0.12))
         }
         let icon = rect.insetBy(dx: (tile * 0.14).rounded(), dy: (tile * 0.14).rounded())
         item.icon.draw(in: icon, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
@@ -169,15 +163,13 @@ final class SwitcherView: NSView {
         let height: CGFloat = 18
         let width = max(height, (text.size(withAttributes: [.font: font]).width + 10).rounded(.up))
         let badge = CGRect(x: icon.maxX - width + 4, y: icon.minY - 2, width: width, height: height)
-        NSColor.controlAccentColor.setFill()
-        NSBezierPath(roundedRect: badge, xRadius: height / 2, yRadius: height / 2).fill()
+        fill(badge, radius: height / 2, color: .controlAccentColor)
         drawText(text as String, in: badge, font: font, color: .white, alignment: .center)
     }
 
     private func drawRow(_ window: Item.Window, in rect: CGRect, isSelected: Bool) {
         if isSelected {
-            NSColor.controlAccentColor.setFill()
-            NSBezierPath(roundedRect: rect, xRadius: 8, yRadius: 8).fill()
+            fill(rect, radius: 8, color: .controlAccentColor)
         }
         let color: NSColor = isSelected ? .white : window.isMinimized ? .secondaryLabelColor : .labelColor
 
@@ -200,6 +192,11 @@ final class SwitcherView: NSView {
             text.size.width -= 70
         }
         drawText(window.title.isEmpty ? "Untitled" : window.title, in: text, font: .systemFont(ofSize: 13), color: color)
+    }
+
+    private func fill(_ rect: CGRect, radius: CGFloat, color: NSColor) {
+        color.setFill()
+        NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
     }
 
     /// One line, centred vertically in `rect`, cut short with an ellipsis if it won't fit.
@@ -229,24 +226,5 @@ final class SwitcherView: NSView {
            items[selection.app].windows.indices.contains(first + slot) {
             onPick(selection.app, first + slot)
         }
-    }
-
-    // MARK: Preview
-
-    /// The panel's contents as a PNG, on a plain background (the glass only exists on
-    /// screen). `Switch --preview file.png` writes one, to check the layout without the
-    /// keyboard.
-    static func previewPNG(_ items: [Item], selection: SwitcherSelection) -> Data? {
-        let view = SwitcherView()
-        let size = view.load(items, selection: selection, maxWidth: 1400)
-        view.frame = CGRect(origin: .zero, size: size)
-        let image = NSImage(size: size, flipped: true) { bounds in
-            NSColor.windowBackgroundColor.setFill()
-            NSBezierPath(roundedRect: bounds, xRadius: 28, yRadius: 28).fill()
-            view.draw(bounds)
-            return true
-        }
-        guard let tiff = image.tiffRepresentation else { return nil }
-        return NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:])
     }
 }

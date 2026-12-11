@@ -21,8 +21,7 @@ struct SwitcherSelection: Equatable {
     }
 
     mutating func moveWindow(by step: Int) {
-        guard windowCounts.indices.contains(app) else { return }
-        window = min(max(window + step, 0), max(windowCounts[app] - 1, 0))
+        select(app: app, window: window + step)
     }
 
     mutating func select(app: Int, window: Int) {
@@ -32,30 +31,27 @@ struct SwitcherSelection: Equatable {
     }
 }
 
-/// ⌘-Tab, with windows. Takes the keyboard tap's commands, shows the panel, and brings the
+/// ⌘-Tab, with windows. Takes the keyboard's commands, shows the panel, and brings the
 /// chosen window forward.
 final class Switcher {
     enum Command {
         case nextApp, previousApp, nextWindow, previousWindow, commit, cancel
     }
 
-    /// An app as the switcher found it when it opened.
-    private struct Entry {
-        let app: NSRunningApplication
-        let windows: [AppWindow]
-    }
-
-    /// Called when the switcher closes without the keyboard (a click picked something), so
-    /// that the keyboard tap stops treating keys as the switcher's.
-    var onClose: () -> Void = {}
+    /// Called when the switcher opens and when it closes, however it closes.
+    var onOpenChange: (_ isOpen: Bool) -> Void = { _ in }
 
     /// A quick ⌘Tab, let go within this time, switches without the panel ever appearing.
     private static let panelDelay: Duration = .milliseconds(120)
 
     private let recents: RecentApps
-    private var entries: [Entry] = []
+    /// The apps on offer while the switcher is open, most recent first.
+    private var apps: [NSRunningApplication] = []
+    /// Each app's windows, from when the panel appears. Asking every app takes a moment, and
+    /// a quick ⌘Tab only needs the windows of the app it lands on.
+    private var windows: [[AppWindow]]?
     private var selection: SwitcherSelection?
-    private lazy var panel = SwitcherPanel { [weak self] app, window in self?.pick(app: app, window: window) }
+    private var panel: SwitcherPanel?
     private var pendingPanel: Task<Void, Never>?
 
     init(recents: RecentApps) {
@@ -74,9 +70,9 @@ final class Switcher {
         case .nextApp: selection?.moveApp(by: 1)
         case .previousApp: selection?.moveApp(by: -1)
         case .nextWindow, .previousWindow:
-            selection?.moveWindow(by: command == .nextWindow ? 1 : -1)
             // Reaching for a window means choosing with care: no need to wait.
             showPanel()
+            selection?.moveWindow(by: command == .nextWindow ? 1 : -1)
         case .commit:
             commit()
             return
@@ -84,13 +80,14 @@ final class Switcher {
             close()
             return
         }
-        if let selection { panel.update(selection) }
+        if let selection { panel?.update(selection) }
     }
 
     private func open() {
-        entries = recents.apps.map { Entry(app: $0, windows: AppWindow.all(of: $0)) }
-        guard !entries.isEmpty else { return }
-        selection = SwitcherSelection(windowCounts: entries.map(\.windows.count))
+        apps = recents.apps
+        guard !apps.isEmpty else { return }
+        selection = SwitcherSelection(windowCounts: Array(repeating: 0, count: apps.count))
+        onOpenChange(true)
         pendingPanel = Task { [weak self] in
             try? await Task.sleep(for: Self.panelDelay)
             guard !Task.isCancelled else { return }
@@ -98,41 +95,53 @@ final class Switcher {
         }
     }
 
+    /// Finds every app's windows and shows the panel, unless it is showing already.
     private func showPanel() {
         pendingPanel?.cancel()
         pendingPanel = nil
-        guard let selection, !panel.isVisible else { return }
-        let items = entries.map { entry in
+        guard windows == nil, let app = selection?.app else { return }
+
+        let windows = apps.map(AppWindow.all(of:))
+        self.windows = windows
+        // The same app stays selected, now with its windows to move among.
+        var selection = SwitcherSelection(windowCounts: windows.map(\.count))
+        selection.select(app: app, window: 0)
+        self.selection = selection
+
+        let items = zip(apps, windows).map { app, windows in
             SwitcherView.Item(
-                name: entry.app.localizedName ?? "",
-                icon: entry.app.icon ?? NSWorkspace.shared.icon(for: .application),
-                windows: entry.windows.map { .init(title: $0.title, isMinimized: $0.isMinimized) })
+                name: app.localizedName ?? "",
+                icon: app.icon ?? NSWorkspace.shared.icon(for: .application),
+                windows: windows.map { .init(title: $0.title, isMinimized: $0.isMinimized) })
         }
+        let panel = panel ?? SwitcherPanel { [weak self] app, window in self?.pick(app: app, window: window) }
+        self.panel = panel
         panel.present(items, selection: selection)
     }
 
     private func pick(app: Int, window: Int) {
         selection?.select(app: app, window: window)
         commit()
-        onClose()
     }
 
     private func commit() {
-        guard let selection, entries.indices.contains(selection.app) else {
-            close()
-            return
-        }
-        let entry = entries[selection.app]
-        let window = entry.windows.indices.contains(selection.window) ? entry.windows[selection.window] : nil
+        guard let selection else { return }
+        let app = apps[selection.app]
+        // After a quick ⌘Tab the panel never appeared, and this app's windows are all it takes.
+        let appWindows = windows?[selection.app] ?? AppWindow.all(of: app)
+        let window = appWindows.indices.contains(selection.window) ? appWindows[selection.window] : nil
         close()
-        AppWindow.focus(window, of: entry.app)
+        AppWindow.focus(window, of: app)
     }
 
     private func close() {
+        guard selection != nil else { return }
         pendingPanel?.cancel()
         pendingPanel = nil
-        panel.hide()
+        panel?.hide()
         selection = nil
-        entries = []
+        apps = []
+        windows = nil
+        onOpenChange(false)
     }
 }

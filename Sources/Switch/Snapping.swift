@@ -6,38 +6,6 @@ enum SnapSide {
     var opposite: SnapSide { self == .left ? .right : .left }
 }
 
-/// Which keys snap windows. ⌘← and ⌘→ are the default, as asked, but in text they also move
-/// to the start and end of a line, so ⌃⌥← and ⌃⌥→ are offered instead.
-enum SnapKeys: String, CaseIterable {
-    case command, controlOption
-
-    var flags: CGEventFlags {
-        switch self {
-        case .command: [.maskCommand]
-        case .controlOption: [.maskControl, .maskAlternate]
-        }
-    }
-
-    var menuModifierMask: NSEvent.ModifierFlags {
-        switch self {
-        case .command: [.command]
-        case .controlOption: [.control, .option]
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .command: "⌘← and ⌘→"
-        case .controlOption: "⌃⌥← and ⌃⌥→"
-        }
-    }
-
-    static var current: SnapKeys {
-        get { UserDefaults.standard.string(forKey: "SnapKeys").flatMap(SnapKeys.init(rawValue:)) ?? .command }
-        set { UserDefaults.standard.set(newValue == .command ? nil : newValue.rawValue, forKey: "SnapKeys") }
-    }
-}
-
 /// Where a snap sends a window, worked out the way Windows does it. All rectangles are in
 /// Accessibility's coordinates: from the top-left of the main display, y growing downward.
 enum Snapping {
@@ -62,36 +30,40 @@ enum Snapping {
             && abs(frame.width - half.width) <= 40 && abs(frame.height - half.height) <= 40
     }
 
-    /// Whether a window sits in either half of any of `screens`.
-    static func isSnapped(_ frame: CGRect, on screens: [CGRect]) -> Bool {
-        screens.contains { isSnapped(frame, to: half(.left, of: $0)) || isSnapped(frame, to: half(.right, of: $0)) }
+    /// What a snap does to a window.
+    struct Move: Equatable {
+        /// Where the window goes.
+        let frame: CGRect
+        /// The frame to keep for it from here on, to go back to when it's snapped out of its
+        /// half. Nil when it has none, or has just gone back to it.
+        let savedFrame: CGRect?
     }
 
-    /// Where a snap towards `side` sends a window at `frame`, or nil to leave it where it is.
+    /// What a snap towards `side` does to a window at `frame`, or nil to leave it where it is.
     ///
-    /// - In neither half, it goes to that half of its screen.
+    /// - In neither half, it goes to that half of its screen, and `frame` is kept.
     /// - In the other half, it goes back to `savedFrame`, the frame it had before it was
     ///   snapped (or, with none, to this half).
     /// - Already in that half, it moves on to the far half of the next screen that way, if
     ///   there is one.
     ///
     /// `screens` are the screens' usable areas, without the menu bar and Dock.
-    static func target(_ side: SnapSide, frame: CGRect, screens: [CGRect], savedFrame: CGRect?) -> CGRect? {
+    static func move(_ side: SnapSide, frame: CGRect, screens: [CGRect], savedFrame: CGRect?) -> Move? {
         guard !screens.isEmpty else { return nil }
         let index = screenIndex(for: frame, in: screens)
         let area = screens[index]
 
         if isSnapped(frame, to: half(side.opposite, of: area)) {
-            guard let savedFrame else { return half(side, of: area) }
+            guard let savedFrame else { return Move(frame: half(side, of: area), savedFrame: nil) }
             // A window snapped across to another screen comes back at its old size, but here.
-            return area.contains(CGPoint(x: savedFrame.midX, y: savedFrame.midY))
-                ? savedFrame : centred(savedFrame.size, in: area)
+            let isHere = area.contains(CGPoint(x: savedFrame.midX, y: savedFrame.midY))
+            return Move(frame: isHere ? savedFrame : centred(savedFrame.size, in: area), savedFrame: nil)
         }
         if isSnapped(frame, to: half(side, of: area)) {
             guard let next = neighbour(of: index, toThe: side, in: screens) else { return nil }
-            return half(side.opposite, of: screens[next])
+            return Move(frame: half(side.opposite, of: screens[next]), savedFrame: savedFrame)
         }
-        return half(side, of: area)
+        return Move(frame: half(side, of: area), savedFrame: frame)
     }
 
     /// The screen a window is on: the one holding most of it, or failing that the nearest.
@@ -132,16 +104,18 @@ enum Snapping {
     }
 }
 
-/// Snaps the front window, and remembers each window's frame from before it was snapped so
-/// that it can go back to it.
+/// Snaps the front window, and keeps each window's frame from before it was snapped so that
+/// it can go back to it. `Snapping.move` decides both.
 final class Snapper {
     private var savedFrames: [(window: AXUIElement, frame: CGRect)] = []
 
     func snap(_ side: SnapSide) {
         guard let app = NSWorkspace.shared.frontmostApplication else { return }
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
+        // Full-screen windows and ones of a fixed size, like most dialogs, stay as they are.
         guard let window = appElement.element(kAXFocusedWindowAttribute),
               window.bool("AXFullScreen") != true,
+              window.canSet(kAXSizeAttribute),
               let frame = window.frame
         else {
             NSSound.beep()
@@ -152,30 +126,21 @@ final class Snapper {
         let mainHeight = NSScreen.screens.first?.frame.height ?? 0
         let screens = NSScreen.screens.map { Snapping.accessibilityRect($0.visibleFrame, mainScreenHeight: mainHeight) }
         let saved = savedFrames.first { CFEqual($0.window, window) }?.frame
-        guard let target = Snapping.target(side, frame: frame, screens: screens, savedFrame: saved) else { return }
+        guard let move = Snapping.move(side, frame: frame, screens: screens, savedFrame: saved) else { return }
 
-        if !Snapping.isSnapped(frame, on: screens) {
-            remember(frame, for: window)
-        } else if !Snapping.isSnapped(target, on: screens) {
-            forget(window)
+        savedFrames.removeAll { CFEqual($0.window, window) }
+        if let savedFrame = move.savedFrame {
+            savedFrames.append((window, savedFrame))
+            // Windows that have since closed are never asked about again; keep only the latest.
+            if savedFrames.count > 50 { savedFrames.removeFirst() }
         }
 
         // With "enhanced user interface" on (as screen readers and some window tools turn it
         // on), Chrome and Electron apps animate every frame change, and land in odd places.
-        let enhanced = appElement.bool("AXEnhancedUserInterface") == true
-        if enhanced { appElement.set("AXEnhancedUserInterface", kCFBooleanFalse) }
-        window.setFrame(target)
-        if enhanced { appElement.set("AXEnhancedUserInterface", kCFBooleanTrue) }
-    }
-
-    private func remember(_ frame: CGRect, for window: AXUIElement) {
-        forget(window)
-        savedFrames.append((window, frame))
-        // Windows that have since closed are never asked about again; keep only the latest.
-        if savedFrames.count > 50 { savedFrames.removeFirst() }
-    }
-
-    private func forget(_ window: AXUIElement) {
-        savedFrames.removeAll { CFEqual($0.window, window) }
+        let enhancedUI = "AXEnhancedUserInterface"
+        let isEnhanced = appElement.bool(enhancedUI) == true
+        if isEnhanced { appElement.set(enhancedUI, kCFBooleanFalse) }
+        window.setFrame(move.frame)
+        if isEnhanced { appElement.set(enhancedUI, kCFBooleanTrue) }
     }
 }

@@ -5,18 +5,18 @@ import ServiceManagement
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var statusItem: NSStatusItem!
     private var switcher: Switcher!
-    private var tap: KeyboardTap!
+    private var shortcuts: Shortcuts!
     private let snapper = Snapper()
 
     private var statusLine: NSMenuItem!
     private var allowItem: NSMenuItem!
-    private var snapItems: [(side: SnapSide, item: NSMenuItem)] = []
-    private var snapKeyItems: [(keys: SnapKeys, item: NSMenuItem)] = []
+    /// Snap Window Left and Right, each with its `SnapSide` as its represented object.
+    private var snapItems: [NSMenuItem] = []
+    /// The choices of snap shortcut, each with its `SnapKeys` as its represented object.
+    private var snapKeyItems: [NSMenuItem] = []
     private var loginItem: NSMenuItem!
 
     private var signalSources: [any DispatchSourceSignal] = []
-    private var permissionTimer: Timer?
-    private var didLogTapFailure = false
 
     static func main() {
         let app = NSApplication.shared
@@ -27,13 +27,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let arguments = CommandLine.arguments
-        if let flag = arguments.firstIndex(of: "--preview"), arguments.indices.contains(flag + 1) {
-            writePreview(to: URL(fileURLWithPath: arguments[flag + 1]))
-            NSApp.terminate(nil)
-            return
-        }
-
         // One Switch is enough: two would fight over every key.
         if let bundleID = Bundle.main.bundleIdentifier,
            NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
@@ -45,8 +38,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
         Accessibility.limitWaiting()
         switcher = Switcher(recents: RecentApps())
-        tap = KeyboardTap { [weak self] action in self?.perform(action) }
-        switcher.onClose = { [weak self] in self?.tap.isSwitching = false }
+        shortcuts = Shortcuts { [weak self] action in self?.perform(action) }
+        switcher.onOpenChange = { [weak self] isOpen in self?.shortcuts.isSwitching = isOpen }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: "Switch")
@@ -63,48 +56,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
         checkPermission()
         // The permission can be granted, or taken away, at any time in System Settings.
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkPermission() }
         }
+        timer.tolerance = 1
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        stopTap()
+        stopShortcuts()
     }
 
     // MARK: Keys
 
-    private func perform(_ action: KeyboardTap.Action) {
+    private func perform(_ action: Shortcuts.Action) {
         switch action {
         case .switcher(let command): switcher.handle(command)
         case .snap(let side): snapper.snap(side)
+        case .nothing: break
         }
     }
 
-    /// Runs the keyboard tap while Switch has the Accessibility permission, and only then
-    /// takes ⌘Tab from macOS: without the permission, the native switcher stays.
+    /// Holds the shortcuts while Switch has the Accessibility permission, which it needs to
+    /// see and move windows. Without it they'd do nothing, so macOS's own ⌘-Tab stays.
     private func checkPermission() {
-        let isTrusted = Accessibility.isTrusted
-        if isTrusted, !tap.isRunning {
-            if tap.start() {
-                NativeCommandTab.setEnabled(false)
-                didLogTapFailure = false
-            } else if !didLogTapFailure {
-                didLogTapFailure = true
-                NSLog("Switch: couldn't watch the keyboard, though it has the Accessibility permission")
-            }
-        } else if !isTrusted, tap.isRunning {
-            stopTap()
+        if Accessibility.isTrusted {
+            shortcuts.start()
+        } else {
+            stopShortcuts()
         }
     }
 
-    /// Only a copy that took ⌘Tab hands it back. A second copy, which quits as soon as it
-    /// finds the first, must not turn macOS's switcher on underneath it.
-    private func stopTap() {
-        guard let tap, tap.isRunning else { return }
-        tap.stop()
-        switcher.handle(.cancel)
-        NativeCommandTab.setEnabled(true)
+    /// Does nothing in a second copy, which quits before it has any shortcuts, on finding
+    /// Switch already running.
+    private func stopShortcuts() {
+        switcher?.handle(.cancel)
+        shortcuts?.stop()
     }
 
     /// `make stop`, `kill` and logging out all end an app with a signal, which skips
@@ -141,14 +127,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         ] {
             let snap = item(title, symbol: symbol, action: #selector(snapFromMenu(_:)))
             snap.keyEquivalent = String(Character(UnicodeScalar(key)!))
-            snapItems.append((side, snap))
+            snap.representedObject = side
+            snapItems.append(snap)
             menu.addItem(snap)
         }
         let keys = item("Snap Shortcuts", symbol: "keyboard", action: nil)
         let keysMenu = NSMenu()
         for option in SnapKeys.allCases {
             let choice = item(option.title, symbol: nil, action: #selector(chooseSnapKeys(_:)))
-            snapKeyItems.append((option, choice))
+            choice.representedObject = option
+            snapKeyItems.append(choice)
             keysMenu.addItem(choice)
         }
         keys.submenu = keysMenu
@@ -164,21 +152,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        let isOn = tap.isRunning
+        let isOn = shortcuts.isRunning
         statusLine.title = isOn ? "Switch is on" : "Switch needs the Accessibility permission"
         allowItem.isHidden = isOn
-        for (_, item) in snapItems {
-            item.keyEquivalentModifierMask = tap.snapKeys.menuModifierMask
+        for item in snapItems {
+            item.keyEquivalentModifierMask = shortcuts.snapKeys.menuModifierMask
         }
-        for (keys, item) in snapKeyItems {
-            item.state = keys == tap.snapKeys ? .on : .off
+        for item in snapKeyItems {
+            item.state = item.representedObject as? SnapKeys == shortcuts.snapKeys ? .on : .off
         }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 
     /// Snapping moves another app's window, which takes the permission.
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        snapItems.contains { $0.item === menuItem } ? tap.isRunning : true
+        menuItem.action == #selector(snapFromMenu(_:)) ? shortcuts.isRunning : true
     }
 
     private func item(_ title: String, symbol: String?, action: Selector?) -> NSMenuItem {
@@ -198,14 +186,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// The menu bar icon's menu doesn't take focus from the app in front, so its window is
     /// still the focused one.
     @objc private func snapFromMenu(_ sender: NSMenuItem) {
-        guard let side = snapItems.first(where: { $0.item === sender })?.side else { return }
+        guard let side = sender.representedObject as? SnapSide else { return }
         snapper.snap(side)
     }
 
     @objc private func chooseSnapKeys(_ sender: NSMenuItem) {
-        guard let keys = snapKeyItems.first(where: { $0.item === sender })?.keys else { return }
-        SnapKeys.current = keys
-        tap.snapKeys = keys
+        guard let keys = sender.representedObject as? SnapKeys else { return }
+        shortcuts.snapKeys = keys
     }
 
     // MARK: Login and quitting
@@ -239,36 +226,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     @objc private func quit() {
         NSApp.terminate(nil)
-    }
-
-    // MARK: Preview
-
-    /// Draws the switcher with made-up windows for a few of macOS's own apps.
-    private func writePreview(to url: URL) {
-        func icon(_ name: String) -> NSImage {
-            NSWorkspace.shared.icon(forFile: "/System/Applications/\(name).app")
-        }
-        typealias Window = SwitcherView.Item.Window
-        let items = [
-            SwitcherView.Item(name: "Notes", icon: icon("Notes"), windows: [.init(title: "Notes", isMinimized: false)]),
-            SwitcherView.Item(name: "Safari", icon: icon("Safari"), windows: [
-                Window(title: "Quarterly plan — Shared Docs", isMinimized: false),
-                Window(title: "Release notes draft", isMinimized: false),
-                Window(title: "Team calendar", isMinimized: false),
-                Window(title: "Reading list", isMinimized: true),
-            ]),
-            SwitcherView.Item(name: "Calendar", icon: icon("Calendar"), windows: []),
-            SwitcherView.Item(name: "Mail", icon: icon("Mail"), windows: [
-                Window(title: "Inbox", isMinimized: false),
-                Window(title: "Re: Launch checklist", isMinimized: false),
-            ]),
-            SwitcherView.Item(name: "System Settings", icon: icon("System Settings"), windows: [
-                Window(title: "Accessibility", isMinimized: false),
-            ]),
-        ]
-        var selection = SwitcherSelection(windowCounts: items.map(\.windows.count))
-        selection.select(app: 1, window: 1)
-        guard let png = SwitcherView.previewPNG(items, selection: selection) else { return }
-        try? png.write(to: url)
     }
 }

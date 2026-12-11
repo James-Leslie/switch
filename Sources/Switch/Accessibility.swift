@@ -41,9 +41,13 @@ extension AXUIElement {
 
     func elements(_ attribute: String) -> [AXUIElement] { copy(attribute) as? [AXUIElement] ?? [] }
 
-    @discardableResult
-    func set(_ attribute: String, _ value: CFTypeRef) -> Bool {
-        AXUIElementSetAttributeValue(self, attribute as CFString, value) == .success
+    func canSet(_ attribute: String) -> Bool {
+        var isSettable: DarwinBoolean = false
+        return AXUIElementIsAttributeSettable(self, attribute as CFString, &isSettable) == .success && isSettable.boolValue
+    }
+
+    func set(_ attribute: String, _ value: CFTypeRef) {
+        AXUIElementSetAttributeValue(self, attribute as CFString, value)
     }
 
     func perform(_ action: String) {
