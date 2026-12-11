@@ -68,6 +68,17 @@ extension AXUIElement {
         return CGRect(origin: origin, size: extent)
     }
 
+    /// The window server's number for this window, which is what a picture of it is asked for
+    /// by. Accessibility has no public way to tell: this is the private call that window
+    /// managers use, looked up when the app runs, so that a macOS without it gives no number.
+    var windowID: CGWindowID? {
+        typealias GetWindow = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
+        // RTLD_DEFAULT: search every library the app has loaded.
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow") else { return nil }
+        var id: CGWindowID = 0
+        return unsafeBitCast(symbol, to: GetWindow.self)(self, &id) == .success && id != 0 ? id : nil
+    }
+
     /// Size, then position, then size again: shrinking first keeps a big window from being
     /// clamped to the screen it's leaving, and the second size catches a window that
     /// couldn't grow until it had moved.
@@ -86,6 +97,9 @@ struct AppWindow {
     let element: AXUIElement
     let title: String
     let isMinimized: Bool
+
+    /// The window server's number for it, if that can be found.
+    var id: CGWindowID? { element.windowID }
 
     /// The app's ordinary windows and dialogs, frontmost first. Palettes, popovers and the
     /// like are left out.

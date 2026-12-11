@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private var statusLine: NSMenuItem!
     private var allowItem: NSMenuItem!
+    private var allowPreviewsItem: NSMenuItem!
     /// Snap Window Left, Right and Fill Screen, each with its `Shortcuts.Action` as its
     /// represented object.
     private var snapItems: [NSMenuItem] = []
@@ -121,6 +122,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(statusLine)
         allowItem = item("Allow Accessibility…", symbol: "lock.open", action: #selector(allowAccessibility))
         menu.addItem(allowItem)
+        allowPreviewsItem = item(
+            "Allow Window Previews…", symbol: "macwindow.on.rectangle", action: #selector(allowWindowPreviews))
+        menu.addItem(allowPreviewsItem)
 
         menu.addItem(.separator())
         for (action, title, symbol, key) in [
@@ -158,6 +162,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let isOn = shortcuts.isRunning
         statusLine.title = isOn ? "Switch is on" : "Switch needs the Accessibility permission"
         allowItem.isHidden = isOn
+        // One thing to allow at a time.
+        allowPreviewsItem.isHidden = !isOn || ScreenRecording.isAllowed
         for item in snapItems {
             item.keyEquivalentModifierMask = shortcuts.snapKeys.menuModifierMask
         }
@@ -184,6 +190,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func allowAccessibility() {
         Accessibility.requestTrust()
         Accessibility.openSettings()
+    }
+
+    /// The switcher's preview shows a picture of each window, which is Screen Recording to
+    /// macOS. Once it's allowed, macOS offers to reopen Switch, which is when it takes effect.
+    @objc private func allowWindowPreviews() {
+        ScreenRecording.request()
+        ScreenRecording.openSettings()
     }
 
     /// The menu bar icon's menu doesn't take focus from the app in front, so its window is

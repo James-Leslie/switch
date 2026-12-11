@@ -17,6 +17,13 @@ install: app    ## Build, copy to /Applications, and launch
 	@$(MAKE) --no-print-directory stop
 	rm -rf /Applications/Switch.app
 	cp -R build/Switch.app /Applications/Switch.app
+	@# To macOS an ad-hoc signed build is a new app each time, and what was allowed for the last
+	@# one stays switched on in System Settings without working. Forgotten, so Switch asks again.
+	@if codesign -dv /Applications/Switch.app 2>&1 | grep -q "Signature=adhoc"; then \
+		tccutil reset Accessibility com.jamesleslie.Switch >/dev/null; \
+		tccutil reset ScreenCapture com.jamesleslie.Switch >/dev/null; \
+		echo "Ad-hoc signed: Switch will ask for its permissions again"; \
+	fi
 	open /Applications/Switch.app
 
 test:           ## Run the tests (the plugin path is needed with Command Line Tools and no Xcode)

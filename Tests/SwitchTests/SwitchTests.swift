@@ -27,15 +27,27 @@ import Testing
         #expect(selection.app == 2)
     }
 
-    @Test func windowsStopAtTheEnds() {
+    @Test func windowsGoRoundBothWays() {
         var selection = SwitcherSelection(windowCounts: [1, 3])
         selection.moveApp(by: 1)
         selection.moveWindow(by: -1)
+        #expect(selection.window == 2)
+        selection.moveWindow(by: 1)
         #expect(selection.window == 0)
         selection.moveWindow(by: 1)
+        #expect(selection.window == 1)
+    }
+
+    /// The preview is for choosing between windows: it shows from the first ↑ or ↓, even on
+    /// an app with one window, and goes when another app is selected.
+    @Test func aWindowIsBeingChosenFromTheFirstArrowUntilTheAppChanges() {
+        var selection = SwitcherSelection(windowCounts: [1, 3])
+        #expect(!selection.isChoosingWindow)
         selection.moveWindow(by: 1)
-        selection.moveWindow(by: 1)
-        #expect(selection.window == 2)
+        #expect(selection.isChoosingWindow)
+        #expect(selection.window == 0)
+        selection.moveApp(by: 1)
+        #expect(!selection.isChoosingWindow)
     }
 
     @Test func movingToAnotherAppSelectsItsFrontWindow() {
@@ -51,14 +63,16 @@ import Testing
         var selection = SwitcherSelection(windowCounts: [0])
         selection.moveWindow(by: 1)
         #expect(selection.window == 0)
+        #expect(!selection.isChoosingWindow)
     }
 
-    @Test func clickingKeepsWithinTheList() {
-        var selection = SwitcherSelection(windowCounts: [1, 3])
-        selection.select(app: 1, window: 9)
+    @Test func clickingAnAppSelectsItsFrontWindow() {
+        var selection = SwitcherSelection(windowCounts: [3, 3])
+        selection.moveWindow(by: 2)
+        selection.select(app: 1)
         #expect(selection.app == 1)
-        #expect(selection.window == 2)
-        selection.select(app: 5, window: 0)
+        #expect(selection.window == 0)
+        selection.select(app: 5)
         #expect(selection.app == 1)
     }
 }

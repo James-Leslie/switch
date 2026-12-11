@@ -3,15 +3,16 @@
 A menu bar window switcher and snapper for macOS, in Swift with AppKit. Keep the UI
 simple, elegant and beautiful.
 
-- **Switch:** ⌘Tab shows the apps, most recent first, with the selected app's windows
-  listed underneath. Tab/⇧Tab and ←/→ move between apps, ↑/↓ between windows. Letting go
-  of ⌘ goes to the window, as do Return and a click; Esc cancels. A quick ⌘Tab switches
-  without the panel appearing.
+- **Switch:** ⌘Tab shows the apps, most recent first, much as macOS does. An app with
+  several windows is drawn as a stack of its icon. Tab/⇧Tab and ←/→ move between apps;
+  ↑/↓ go round the selected app's windows, with a small preview of each under the row.
+  Letting go of ⌘ goes to the window, as do Return and a click; Esc cancels. A quick ⌘Tab
+  switches without the panel appearing.
 - **Snap:** ⌘← and ⌘→ put the front window in half of its screen, the way Windows does:
   the other way puts it back, the same way again moves it to the next display. ⌘↑ makes
   it fill its screen, and again puts it back. ⌃⌥ can be chosen in place of ⌘, in the menu.
-- **Presence:** menu bar only, starts at login. Needs the Accessibility permission, and
-  nothing else.
+- **Presence:** menu bar only, starts at login. Needs the Accessibility permission. Screen
+  Recording is optional: it puts a picture of the window in the preview.
 
 `README.md` is the user guide: Switch and Snap, each with an animation, then install. Keep
 it short and in step with behaviour. Its pictures show no real desktop.
@@ -29,8 +30,8 @@ Command Line Tools only; there is no Xcode project.
 To update the installed app after a change: `make test`, then `make install`. The build
 signs with a keychain certificate named `Switch Signing` if there is one (Keychain Access →
 Certificate Assistant → Create a Certificate…, of type Code Signing). Without it the app is
-ad-hoc signed, and each rebuild loses its Accessibility permission: remove Switch from the
-list in System Settings and add it again.
+ad-hoc signed, and to macOS each build is a new app, so `make install` clears what the last
+one was allowed and Switch asks again.
 
 To try a build without granting it anything, run `build/Switch.app/Contents/MacOS/Switch`
 from a terminal that has the Accessibility permission, which it inherits.
@@ -43,7 +44,9 @@ from a terminal that has the Accessibility permission, which it inherits.
 - `HotKey` – one shortcut, registered with the system
 - `NativeCommandTab` – macOS's own ⌘-Tab, turned off and on
 - `Switcher` – `SwitcherSelection` (the app and window chosen) and the switcher's flow
-- `SwitcherPanel` – the glass panel, and `SwitcherView`, which draws it
+- `SwitcherPanel` – the two glass panels: the row of apps (`SwitcherView`) and the window
+  preview (`PreviewView`)
+- `Thumbnails` – pictures of windows for the preview; the Screen Recording permission
 - `RecentApps` – the apps, most recently used first
 - `Snapping` – where a snap sends a window (`Snapping`), and sending it there (`Snapper`)
 - `Accessibility` – the permission, `AXUIElement` helpers, `AppWindow`
@@ -73,6 +76,15 @@ Settings are stored in the `com.jamesleslie.Switch` defaults.
   appears, 120 ms in.
 - **Windows come from Accessibility, not the window server**, so their titles need no
   Screen Recording permission. Only windows on the current Space are listed.
+- **Only the preview's picture needs Screen Recording**, and Switch works without it. macOS
+  is asked the first time a preview is wanted, not at launch. Pictures are taken on the
+  first ↑ or ↓, of all of that app's windows at once (about 0.1 s), and dropped when the
+  switcher closes.
+- **A window's picture is asked for by its window server number**, which Accessibility
+  only gives up through a private call, `_AXUIElementGetWindow`. Without it there is just
+  no picture.
+- **The preview is a second panel**, not part of the first, so the row of apps looks and
+  stays the same whether or not a window is being chosen.
 - **Apps are brought forward with Accessibility's "frontmost"** as well as `activate`,
   which macOS may ignore when asked by an app that isn't in front.
 - **One hung app can't stall the switcher**: every Accessibility call gives up after

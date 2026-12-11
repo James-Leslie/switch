@@ -68,6 +68,13 @@ enum Stage {
         }
     }
 
+    /// A window on its own, as the switcher's preview pictures it.
+    static func thumbnail(of window: Window) -> CGImage {
+        let frame = window.frame
+        let pixels = CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)
+        return draw { draw(window, hasShadow: false) }.cropping(to: pixels)!
+    }
+
     /// Runs `body` with a graphics context that draws in points from the top-left.
     private static func draw(_ body: () -> Void) -> CGImage {
         let context = CGContext(
@@ -114,10 +121,10 @@ enum Stage {
         text(appName, at: CGPoint(x: 18, y: 4), font: .systemFont(ofSize: 12, weight: .bold), color: .white)
     }
 
-    private static func draw(_ window: Window) {
+    private static func draw(_ window: Window, hasShadow: Bool = true) {
         let frame = window.frame
         let outline = NSBezierPath(roundedRect: frame, xRadius: 10, yRadius: 10)
-        withShadow(blur: 10, drop: 4, alpha: 0.28) {
+        withShadow(blur: 10, drop: 4, alpha: hasShadow ? 0.28 : 0) {
             NSColor.white.setFill()
             outline.fill()
         }

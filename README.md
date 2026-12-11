@@ -7,10 +7,11 @@ menu bar.
 
 ## Switch
 
-<img src="docs/switching.gif" width="640" alt="Animation: holding Command and pressing Tab brings up a row of app icons. Tab moves to an app with three windows, which are listed underneath; the down arrow moves through them, and letting go of Command brings the chosen window to the front.">
+<img src="docs/switching.gif" width="640" alt="Animation: holding Command and pressing Tab brings up a row of app icons. Tab moves to an app with three windows, drawn as a stack of three icons. The down arrow goes through its windows, each shown in a small preview under the icon, and letting go of Command brings the one showing to the front.">
 
-Hold **⌘** and press **Tab**, as always. An app with several windows shows how many, and
-lists them underneath: **↑** and **↓** choose one. Let go of **⌘** to go to it.
+Hold **⌘** and press **Tab**, as always. An app with several windows is a stack of icons:
+**↓** and **↑** go through its windows, showing each in a small preview. Let go of **⌘**
+to go to the one showing.
 
 **Tab** and **⇧Tab**, or **←** and **→**, move between apps, and **Esc** cancels. A quick
 ⌘Tab still flips straight back to the app you were in.
@@ -39,10 +40,16 @@ Needs macOS 26 or later and the Command Line Tools (`xcode-select --install`).
 Then allow Switch under **System Settings → Privacy & Security → Accessibility**, which is
 what lets it see and move windows.
 
+The first time a preview is wanted, macOS asks whether Switch may record the screen, which
+is what a picture of a window takes. Without it the previews show each window's title
+and no picture; everything else works the same.
+
 ## Good to know
 
 - Switch never reads what you type. macOS tells it when one of its own shortcuts is
   pressed, and nothing else.
+- A window is only pictured when you go through its app's windows, and the pictures are
+  dropped when the switcher closes. Nothing is saved or sent anywhere.
 - While it runs, Switch stands in for macOS's own ⌘-Tab, and hands it back when it quits.
   macOS has no official way to do that, so it uses an undocumented one. If Switch is ever
   force-quit, open it again or log out to get ⌘-Tab back.

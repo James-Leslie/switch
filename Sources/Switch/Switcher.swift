@@ -1,33 +1,41 @@
 import AppKit
 
 /// Which app, and which of its windows, the switcher has selected. Tab and ←/→ move between
-/// apps, wrapping round at the ends; ↑/↓ move between the selected app's windows and stop at
-/// the ends. Moving to another app selects its frontmost window.
+/// apps, and ↑/↓ go round the selected app's windows; both wrap at the ends. Moving to
+/// another app selects its frontmost window.
 struct SwitcherSelection: Equatable {
     /// How many windows each app has, in the order they're shown.
     let windowCounts: [Int]
     private(set) var app = 0
     private(set) var window = 0
+    /// Whether ↑ or ↓ has been pressed on this app: its windows are being gone through, and
+    /// the one selected is previewed.
+    private(set) var isChoosingWindow = false
 
     init(windowCounts: [Int]) {
         self.windowCounts = windowCounts
     }
 
     mutating func moveApp(by step: Int) {
-        let count = windowCounts.count
-        guard count > 0 else { return }
-        app = ((app + step) % count + count) % count
-        window = 0
+        guard !windowCounts.isEmpty else { return }
+        select(app: Self.wrapped(app + step, count: windowCounts.count))
     }
 
     mutating func moveWindow(by step: Int) {
-        select(app: app, window: window + step)
+        guard windowCounts.indices.contains(app), windowCounts[app] > 0 else { return }
+        window = Self.wrapped(window + step, count: windowCounts[app])
+        isChoosingWindow = true
     }
 
-    mutating func select(app: Int, window: Int) {
+    mutating func select(app: Int) {
         guard windowCounts.indices.contains(app) else { return }
         self.app = app
-        self.window = min(max(window, 0), max(windowCounts[app] - 1, 0))
+        window = 0
+        isChoosingWindow = false
+    }
+
+    private static func wrapped(_ index: Int, count: Int) -> Int {
+        (index % count + count) % count
     }
 }
 
@@ -53,6 +61,8 @@ final class Switcher {
     private var selection: SwitcherSelection?
     private var panel: SwitcherPanel?
     private var pendingPanel: Task<Void, Never>?
+    /// Pictures of windows for the preview, from the first time one is wanted.
+    private var thumbnails: Thumbnails?
 
     init(recents: RecentApps) {
         self.recents = recents
@@ -81,6 +91,7 @@ final class Switcher {
             return
         }
         if let selection { panel?.update(selection) }
+        showPreview()
     }
 
     private func open() {
@@ -103,25 +114,52 @@ final class Switcher {
 
         let windows = apps.map(AppWindow.all(of:))
         self.windows = windows
-        // The same app stays selected, now with its windows to move among.
+        // The same app stays selected, now with its windows to go round.
         var selection = SwitcherSelection(windowCounts: windows.map(\.count))
-        selection.select(app: app, window: 0)
+        selection.select(app: app)
         self.selection = selection
 
         let items = zip(apps, windows).map { app, windows in
-            SwitcherView.Item(
-                name: app.localizedName ?? "",
-                icon: app.icon ?? NSWorkspace.shared.icon(for: .application),
-                windows: windows.map { .init(title: $0.title, isMinimized: $0.isMinimized) })
+            SwitcherView.Item(name: app.localizedName ?? "", icon: icon(of: app), windowCount: windows.count)
         }
-        let panel = panel ?? SwitcherPanel { [weak self] app, window in self?.pick(app: app, window: window) }
+        let panel = panel ?? SwitcherPanel(
+            onPickApp: { [weak self] app in
+                self?.selection?.select(app: app)
+                self?.commit()
+            },
+            onPickWindow: { [weak self] in self?.commit() })
         self.panel = panel
         panel.present(items, selection: selection)
     }
 
-    private func pick(app: Int, window: Int) {
-        selection?.select(app: app, window: window)
-        commit()
+    /// Shows the selected window in the preview while windows are being chosen between, and
+    /// otherwise takes the preview away.
+    private func showPreview() {
+        guard let selection, selection.isChoosingWindow, let windows,
+              windows[selection.app].indices.contains(selection.window)
+        else {
+            panel?.preview(nil)
+            return
+        }
+        let appWindows = windows[selection.app]
+        let window = appWindows[selection.window]
+
+        if thumbnails == nil {
+            // The first preview is when macOS asks whether Switch may picture windows.
+            if !ScreenRecording.isAllowed { ScreenRecording.request() }
+            thumbnails = Thumbnails(fitting: PreviewView.pictureSize) { [weak self] in self?.showPreview() }
+        }
+        // All of the app's windows at once, so that going round them doesn't wait.
+        thumbnails?.load(appWindows.compactMap(\.id))
+
+        panel?.preview(.init(
+            title: window.title, isMinimized: window.isMinimized,
+            position: selection.window + 1, count: appWindows.count,
+            picture: window.id.flatMap { thumbnails?.images[$0] }, icon: icon(of: apps[selection.app])))
+    }
+
+    private func icon(of app: NSRunningApplication) -> NSImage {
+        app.icon ?? NSWorkspace.shared.icon(for: .application)
     }
 
     private func commit() {
@@ -142,6 +180,7 @@ final class Switcher {
         selection = nil
         apps = []
         windows = nil
+        thumbnails = nil
         onOpenChange(false)
     }
 }

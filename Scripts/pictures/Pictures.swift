@@ -1,7 +1,7 @@
 import AppKit
 
 // The README's two animations, docs/switching.gif and docs/snapping.gif. Both run Switch's
-// own code: the first draws the real switcher view as its real selection moves, the second
+// own code: the first draws the real switcher views as the real selection moves, the second
 // moves a window where the real snapping rules send it.
 //
 //   pictures <folder to write into>
@@ -29,32 +29,46 @@ import AppKit
             Stage.Window(app: mail, title: "Inbox", frame: CGRect(x: 40, y: 376, width: 330, height: 170)),
             Stage.Window(app: writer, title: "Trip notes", frame: CGRect(x: 70, y: 60, width: 400, height: 290)),
         ]
-        // The switcher's list: apps most recent first, each app's windows front to back.
+        // The switcher's row: apps most recent first, each app's windows front to back.
         let apps: [(app: Stage.App, windows: [String])] = [
             (writer, ["Trip notes"]), (mail, ["Inbox"]),
             (browser, ["Train times", "Weather this week", "Places to stay"]),
             (charts, ["Budget", "Savings"]), (music, ["Library"]),
         ]
-        let items = apps.map { entry in
-            SwitcherView.Item(name: entry.app.name, icon: entry.app.icon,
-                              windows: entry.windows.map { .init(title: $0, isMinimized: false) })
-        }
-        var selection = SwitcherSelection(windowCounts: items.map(\.windows.count))
+        let items = apps.map { SwitcherView.Item(name: $0.app.name, icon: $0.app.icon, windowCount: $0.windows.count) }
+        var selection = SwitcherSelection(windowCounts: items.map(\.windowCount))
         let view = SwitcherView()
         let panelSize = view.load(items, selection: selection, maxWidth: Stage.size.width - 80)
         view.frame = CGRect(origin: .zero, size: panelSize)
         let panel = CGRect(
-            x: (Stage.size.width - panelSize.width) / 2, y: (Stage.size.height - panelSize.height) / 2 - 20,
-            width: panelSize.width, height: panelSize.height)
+            x: (Stage.size.width - panelSize.width) / 2, y: 110, width: panelSize.width, height: panelSize.height)
+        let previewView = PreviewView()
+        previewView.frame = CGRect(origin: .zero, size: PreviewView.size)
 
         var frames: [Stage.Frame] = []
         /// The switcher as it now stands, with `key` pressed and then let go while ⌘ stays down.
         func press(_ key: String, thenRestFor rest: Double) {
             view.selection = selection
+            // Where the preview goes while a window is being chosen: under the selected app.
+            var preview: CGRect?
+            if selection.isChoosingWindow {
+                let title = apps[selection.app].windows[selection.window]
+                previewView.content = .init(
+                    title: title, isMinimized: false, position: selection.window + 1, count: apps[selection.app].windows.count,
+                    picture: Stage.thumbnail(of: windows.first { $0.title == title }!), icon: apps[selection.app].app.icon)
+                preview = CGRect(
+                    origin: CGPoint(x: panel.minX + view.selectedTileMidX - PreviewView.size.width / 2,
+                                    y: panel.maxY + SwitcherPanel.previewGap),
+                    size: PreviewView.size)
+            }
             for (isPressed, seconds) in [(true, 0.22), (false, rest)] {
                 let image = Stage.picture(windows: windows, keys: [("⌘", false), (key, isPressed)]) { desktop in
                     Stage.drawGlassPanel(over: desktop, in: panel, cornerRadius: SwitcherPanel.cornerRadius) {
                         view.draw(view.bounds)
+                    }
+                    guard let preview else { return }
+                    Stage.drawGlassPanel(over: desktop, in: preview, cornerRadius: SwitcherPanel.previewCornerRadius) {
+                        previewView.draw(previewView.bounds)
                     }
                 }
                 frames.append((image, seconds))
