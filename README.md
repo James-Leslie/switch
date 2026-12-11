@@ -37,4 +37,14 @@ Needs macOS 26 or later and the Command Line Tools (`xcode-select --install`).
     make install
 
 Allow Switch under **System Settings → Privacy & Security → Accessibility**. Until you do,
-macOS's own ⌘-Tab carries on as normal; it's handed back whenever Switch quits.
+macOS's own ⌘-Tab carries on as normal.
+
+## Good to know
+
+- Switch watches the keyboard only for the keys above. It keeps nothing and sends nothing
+  anywhere; it never uses the network.
+- macOS has no official way to replace ⌘-Tab, so Switch turns the built-in switcher off
+  with an undocumented system call while it runs, and back on when it quits. If Switch is
+  force-quit or crashes, ⌘-Tab does nothing until you open Switch again or log out.
+- Only windows on the current desktop are listed. Choosing an app whose windows are on
+  another desktop takes you there.

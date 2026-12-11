@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreGraphics
 import Testing
 @testable import Switch
@@ -141,5 +142,104 @@ import Testing
 @Suite struct RecentAppsTests {
     @Test func ordersByMostRecentThenLaunchOrder() {
         #expect(RecentApps.sorted([10, 20, 30, 40], by: [30, 10]) == [30, 10, 20, 40])
+    }
+}
+
+@Suite struct KeyVerdictTests {
+    typealias Press = KeyboardTap.KeyPress
+
+    private func verdict(_ kind: Press.Kind, _ key: Int, _ modifiers: CGEventFlags, switching: Bool = false,
+                         isRepeat: Bool = false, snapKeys: SnapKeys = .command) -> KeyboardTap.Verdict {
+        KeyboardTap.verdict(
+            on: Press(kind: kind, key: key, modifiers: modifiers, isRepeat: isRepeat),
+            isSwitching: switching, snapKeys: snapKeys)
+    }
+
+    @Test func commandTabOpensTheSwitcher() {
+        let result = verdict(.down, kVK_Tab, .maskCommand)
+        #expect(result == .init(swallow: true, action: .switcher(.nextApp), isSwitching: true))
+    }
+
+    @Test func shiftGoesBackwards() {
+        let result = verdict(.down, kVK_Tab, [.maskCommand, .maskShift])
+        #expect(result.action == .switcher(.previousApp))
+    }
+
+    @Test func otherTabsAreLeftAlone() {
+        #expect(verdict(.down, kVK_Tab, []) == .init(isSwitching: false))
+        #expect(verdict(.down, kVK_Tab, [.maskControl]) == .init(isSwitching: false))
+        #expect(verdict(.down, kVK_Tab, [.maskCommand, .maskAlternate]) == .init(isSwitching: false))
+    }
+
+    @Test func arrowsBelongToTheSwitcherWhileItIsOpen() {
+        // Arrow keys arrive with the Fn and keypad flags set as well.
+        let arrowFlags: CGEventFlags = [.maskCommand, .maskSecondaryFn, .maskNumericPad]
+        #expect(verdict(.down, kVK_DownArrow, arrowFlags, switching: true)
+            == .init(swallow: true, action: .switcher(.nextWindow), isSwitching: true))
+        #expect(verdict(.down, kVK_UpArrow, arrowFlags, switching: true).action == .switcher(.previousWindow))
+        // With the switcher open, ⌘← moves between apps rather than snapping.
+        #expect(verdict(.down, kVK_LeftArrow, arrowFlags, switching: true).action == .switcher(.previousApp))
+        #expect(verdict(.down, kVK_RightArrow, arrowFlags, switching: true).action == .switcher(.nextApp))
+    }
+
+    @Test func otherKeysGoNowhereWhileSwitching() {
+        let result = verdict(.down, kVK_ANSI_Q, .maskCommand, switching: true)
+        #expect(result == .init(swallow: true, action: nil, isSwitching: true))
+    }
+
+    @Test func lettingGoOfCommandPicks() {
+        let result = verdict(.modifiers, kVK_Command, [], switching: true)
+        #expect(result == .init(swallow: false, action: .switcher(.commit), isSwitching: false))
+        // Letting go of Shift, with ⌘ still down, doesn't.
+        #expect(verdict(.modifiers, kVK_Shift, .maskCommand, switching: true)
+            == .init(isSwitching: true))
+    }
+
+    @Test func escapeCancelsAndReturnPicks() {
+        #expect(verdict(.down, kVK_Escape, .maskCommand, switching: true)
+            == .init(swallow: true, action: .switcher(.cancel), isSwitching: false))
+        #expect(verdict(.down, kVK_Return, .maskCommand, switching: true)
+            == .init(swallow: true, action: .switcher(.commit), isSwitching: false))
+    }
+
+    /// If ⌘ going up was never seen, the next key must get through, not be swallowed for
+    /// ever.
+    @Test func neverKeepsTheKeyboardWithoutCommandHeld() {
+        for key in [kVK_ANSI_A, kVK_Space, kVK_DownArrow, kVK_Escape, kVK_Return] {
+            let result = verdict(.down, key, [], switching: true)
+            #expect(result == .init(swallow: false, action: .switcher(.commit), isSwitching: false))
+        }
+    }
+
+    @Test func commandArrowsSnap() {
+        let arrowFlags: CGEventFlags = [.maskCommand, .maskSecondaryFn, .maskNumericPad]
+        #expect(verdict(.down, kVK_LeftArrow, arrowFlags)
+            == .init(swallow: true, action: .snap(.left), isSwitching: false))
+        #expect(verdict(.down, kVK_RightArrow, arrowFlags).action == .snap(.right))
+    }
+
+    @Test func aHeldSnapKeySnapsOnce() {
+        let result = verdict(.down, kVK_LeftArrow, .maskCommand, isRepeat: true)
+        #expect(result == .init(swallow: true, action: nil, isSwitching: false))
+    }
+
+    @Test func textSelectionShortcutsAreLeftAlone() {
+        // ⌘⇧← selects to the start of the line; ⌥← moves by a word; plain arrows move.
+        #expect(verdict(.down, kVK_LeftArrow, [.maskCommand, .maskShift]) == .init(isSwitching: false))
+        #expect(verdict(.down, kVK_LeftArrow, [.maskAlternate]) == .init(isSwitching: false))
+        #expect(verdict(.down, kVK_LeftArrow, []) == .init(isSwitching: false))
+        #expect(verdict(.down, kVK_UpArrow, .maskCommand) == .init(isSwitching: false))
+    }
+
+    @Test func theOtherSnapKeysLeaveCommandArrowsToTheApp() {
+        #expect(verdict(.down, kVK_LeftArrow, .maskCommand, snapKeys: .controlOption) == .init(isSwitching: false))
+        #expect(verdict(.down, kVK_LeftArrow, [.maskControl, .maskAlternate], snapKeys: .controlOption).action
+            == .snap(.left))
+    }
+
+    @Test func keyUpsOnlyFollowTheirKeyDowns() {
+        #expect(verdict(.up, kVK_Tab, .maskCommand, switching: true).swallow)
+        #expect(!verdict(.up, kVK_Tab, [], switching: false).swallow)
+        #expect(!verdict(.up, kVK_ANSI_A, .maskCommand, switching: true).swallow)
     }
 }

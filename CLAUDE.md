@@ -21,7 +21,7 @@ behaviour.
 Command Line Tools only; there is no Xcode project.
 
     make run       # build build/Switch.app and launch it
-    make install   # build, copy to /Applications, launch
+    make install   # build, copy to /Applications, launch (won't replace another app called Switch)
     make test      # run the tests
     make icon      # regenerate the app icon and docs/icon.png
 
@@ -37,7 +37,8 @@ list in System Settings and add it again.
 ## Code
 
 - `AppDelegate` – the menu bar menu, the permission check, quitting cleanly
-- `KeyboardTap` – the system-wide key tap: which keys Switch takes, and what they ask for
+- `KeyboardTap` – the system-wide key tap; `verdict` decides which keys Switch takes and
+  what they ask for
 - `NativeCommandTab` – turning macOS's own ⌘-Tab off and on
 - `RecentApps` – the apps, most recently used first
 - `Switcher` – `SwitcherSelection` (the app and window chosen) and the switcher's flow
@@ -52,13 +53,19 @@ Settings are stored in the `com.jamesleslie.Switch` defaults.
 - **macOS's ⌘-Tab is off only while the tap runs.** It is turned off once the tap starts
   (so only with the permission) and back on when the tap stops: on quit, on SIGTERM,
   SIGINT or SIGHUP, and if the permission is taken away (checked every 2 s). The setting
-  outlives the process, so a crash leaves it off until Switch is opened and quit again,
-  or the user logs out.
+  outlives the process, so a crash leaves it off until Switch is opened again (which
+  either takes ⌘Tab over or, without the permission, hands it back) or the user logs out.
+  A second copy quitting itself leaves it alone.
 - **The tap only decides; the work happens on the next turn of the run loop**, so the tap
   always answers quickly. macOS turns off a tap that keeps the keyboard waiting, and Switch
   turns it back on.
 - **Every key is swallowed while the switcher is open**, so ⌘-anything can't reach the app
-  behind it. Letting go of ⌘ is passed on.
+  behind it. Letting go of ⌘ is passed on. But never without ⌘ held: if ⌘ going up was
+  missed (the tap was off for a moment), the next key finishes the switch and goes
+  through, so the keyboard can't be left dead. `KeyboardTap.verdict` is that decision, kept
+  pure so the tests cover it.
+- **One press, one snap.** A held snap key repeats, and a second snap the same way would
+  carry the window on to the next display.
 - **Windows come from Accessibility, not the window server**, so titles need no Screen
   Recording permission. Only windows on the current Space are listed.
 - **Apps are brought forward with Accessibility's "frontmost"** as well as `activate`,

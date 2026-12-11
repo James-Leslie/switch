@@ -24,6 +24,7 @@ final class SwitcherPanel {
         let glass = NSGlassEffectView()
         glass.cornerRadius = 28
         glass.contentView = view
+        view.autoresizingMask = [.width, .height]
         panel.contentView = glass
         view.onPick = onPick
     }
@@ -143,7 +144,7 @@ final class SwitcherView: NSView {
                  font: .systemFont(ofSize: 13, weight: .semibold), color: .labelColor)
 
         guard !item.windows.isEmpty else {
-            drawText("No open windows", in: rowRect(0).insetBy(dx: 10, dy: 0), font: .systemFont(ofSize: 13),
+            drawText("No windows on this desktop", in: rowRect(0).insetBy(dx: 10, dy: 0), font: .systemFont(ofSize: 13),
                      color: .tertiaryLabelColor)
             return
         }

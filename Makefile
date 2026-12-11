@@ -10,6 +10,10 @@ run: app stop   ## Build, then launch the build
 	open build/Switch.app
 
 install: app stop  ## Build, copy to /Applications, and launch
+	@# Another app could be called Switch too: only ever replace this one.
+	@if [ -d /Applications/Switch.app ] && [ "$$(defaults read /Applications/Switch.app/Contents/Info CFBundleIdentifier 2>/dev/null)" != "com.jamesleslie.Switch" ]; then \
+		echo "/Applications/Switch.app is a different app; not replacing it"; exit 1; \
+	fi
 	rm -rf /Applications/Switch.app
 	cp -R build/Switch.app /Applications/Switch.app
 	open /Applications/Switch.app

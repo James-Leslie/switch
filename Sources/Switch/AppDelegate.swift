@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 
 @main
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private var statusItem: NSStatusItem!
     private var switcher: Switcher!
     private var tap: KeyboardTap!
@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var signalSources: [any DispatchSourceSignal] = []
     private var permissionTimer: Timer?
+    private var didLogTapFailure = false
 
     static func main() {
         let app = NSApplication.shared
@@ -54,7 +55,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         restoreNativeSwitcherOnSignals()
         enableStartAtLoginOnFirstRun()
 
-        if !Accessibility.isTrusted { Accessibility.requestTrust() }
+        if !Accessibility.isTrusted {
+            // Switch can't take ⌘Tab over yet. If an earlier copy crashed with macOS's own
+            // switcher turned off, this hands it back.
+            NativeCommandTab.setEnabled(true)
+            Accessibility.requestTrust()
+        }
         checkPermission()
         // The permission can be granted, or taken away, at any time in System Settings.
         permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -82,7 +88,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if isTrusted, !tap.isRunning {
             if tap.start() {
                 NativeCommandTab.setEnabled(false)
-            } else {
+                didLogTapFailure = false
+            } else if !didLogTapFailure {
+                didLogTapFailure = true
                 NSLog("Switch: couldn't watch the keyboard, though it has the Accessibility permission")
             }
         } else if !isTrusted, tap.isRunning {
@@ -90,8 +98,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// Only a copy that took ⌘Tab hands it back. A second copy, which quits as soon as it
+    /// finds the first, must not turn macOS's switcher on underneath it.
     private func stopTap() {
-        tap?.stop()
+        guard let tap, tap.isRunning else { return }
+        tap.stop()
+        switcher.handle(.cancel)
         NativeCommandTab.setEnabled(true)
     }
 
@@ -162,6 +174,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = keys == tap.snapKeys ? .on : .off
         }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+    }
+
+    /// Snapping moves another app's window, which takes the permission.
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        snapItems.contains { $0.item === menuItem } ? tap.isRunning : true
     }
 
     private func item(_ title: String, symbol: String?, action: Selector?) -> NSMenuItem {
