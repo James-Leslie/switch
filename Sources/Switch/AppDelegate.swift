@@ -6,7 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     private var statusItem: NSStatusItem!
     private var switcher: Switcher!
     private var shortcuts: Shortcuts!
-    private let snapper = Snapper()
+    private var snapper: Snapper!
 
     private var statusLine: NSMenuItem!
     private var allowItem: NSMenuItem!
@@ -39,7 +39,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
 
         Accessibility.limitWaiting()
-        switcher = Switcher(recents: RecentApps())
+        let recents = RecentApps()
+        switcher = Switcher(recents: recents)
+        snapper = Snapper(recents: recents)
         shortcuts = Shortcuts { [weak self] action in self?.perform(action) }
         switcher.onOpenChange = { [weak self] isOpen in self?.shortcuts.isSwitching = isOpen }
 
@@ -72,7 +74,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func perform(_ action: Shortcuts.Action) {
         switch action {
-        case .switcher(let command): switcher.handle(command)
+        case .switcher(let command):
+            snapper.dismissAssist()
+            switcher.handle(command)
         case .snap(let side): snapper.snap(side)
         case .fill: snapper.fill()
         case .nothing: break

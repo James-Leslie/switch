@@ -12,8 +12,12 @@ simple, elegant and beautiful.
 - **Snap:** ⌘← and ⌘→ put the front window in half of its screen, the way Windows does:
   the other way puts it back, the same way again moves it to the next display. ⌘↑ makes
   it fill its screen, and again puts it back. ⌃⌥ can be chosen in place of ⌘, in the menu.
+- **Snap assist:** a window going into a half leaves the other half to offer: the rest of
+  the windows are shown there as cards, to choose with the arrows and Return or a click.
+  Esc, any other key or a click elsewhere turns it down. Nothing is offered if a window
+  is already snapped there.
 - **Presence:** menu bar only, starts at login. Needs the Accessibility permission. Screen
-  Recording is optional: it puts a picture of the window in the preview.
+  Recording is optional: it puts pictures of windows in the preview and the snap assist.
 
 `README.md` is the user guide: Switch and Snap, each with an animation, then install. Keep
 it short and in step with behaviour. Its pictures show no real desktop.
@@ -47,9 +51,12 @@ from a terminal that has the Accessibility permission, which it inherits.
 - `Switcher` – `SwitcherSelection` (the app and window chosen) and the switcher's flow
 - `SwitcherPanel` – the two glass panels: the row of apps (`SwitcherView`) and the window
   preview (`PreviewView`)
-- `Thumbnails` – pictures of windows for the preview; the Screen Recording permission
+- `GlassPanel` – what every panel is made of, and `WindowCard`, a window's picture and title
+- `Thumbnails` – pictures of windows; the Screen Recording permission
 - `RecentApps` – the apps, most recently used first
 - `Snapping` – where a snap sends a window (`Snapping`), and sending it there (`Snapper`)
+- `SnapAssist` – offering the half beside a snapped window: the panel, its grid of cards
+  (`SnapAssistView`) and moving round it (`GridSelection`)
 - `Accessibility` – the permission, `AXUIElement` helpers, `AppWindow`
 - `Scripts/pictures` – the README's animations: a made-up desktop (`Stage`) and the two
   stories played out on it (`Pictures`)
@@ -82,8 +89,8 @@ Settings are stored in the `com.jamesleslie.Switch` defaults.
   appears, 120 ms in.
 - **Windows come from Accessibility, not the window server**, so their titles need no
   Screen Recording permission. Only windows on the current Space are listed.
-- **Only the preview's picture needs Screen Recording**, and Switch works without it. macOS
-  is asked the first time a preview is wanted, not at launch. Pictures are taken on the
+- **Only pictures of windows need Screen Recording**, and Switch works without it. macOS
+  is asked the first time one is wanted, not at launch. Pictures are taken on the
   first ↑ or ↓, of all of that app's windows at once (about 0.1 s), and dropped when the
   switcher closes.
 - **A window's picture is asked for by its window server number**, which Accessibility
@@ -100,4 +107,8 @@ Settings are stored in the `com.jamesleslie.Switch` defaults.
   lines. Only the frame from before snapping is kept, to go back to, and it is the same
   one however the window moves between halves and filling.
 - **Full-screen and fixed-size windows don't snap.**
+- **The snap assist takes the keyboard itself**, as a panel that can be typed into without
+  Switch coming forward, and closes the moment it loses it. So it needs no shortcuts of
+  its own, and can't be left open swallowing arrows. It shows as many windows as fit, at
+  most four by three, most recent first; minimised and fixed-size windows aren't offered.
 - **One copy at a time.** A second launch quits itself.

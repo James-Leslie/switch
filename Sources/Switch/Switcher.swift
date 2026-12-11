@@ -164,7 +164,7 @@ final class Switcher {
     private func showRow() {
         guard let selection, let windows else { return }
         let items = zip(apps, windows).map { app, windows in
-            SwitcherView.Item(name: app.localizedName ?? "", icon: icon(of: app), windowCount: windows.count)
+            SwitcherView.Item(name: app.localizedName ?? "", icon: app.displayIcon, windowCount: windows.count)
         }
         panel?.present(items, selection: selection)
     }
@@ -181,22 +181,19 @@ final class Switcher {
         let appWindows = windows[selection.app]
         let window = appWindows[selection.window]
 
-        if thumbnails == nil {
-            // The first preview is when macOS asks whether Switch may picture windows.
-            if !ScreenRecording.isAllowed { ScreenRecording.request() }
-            thumbnails = Thumbnails(fitting: PreviewView.pictureSize) { [weak self] in self?.showPreview() }
-        }
+        let thumbnails = thumbnails
+            ?? Thumbnails(fitting: PreviewView.pictureSize) { [weak self] in self?.showPreview() }
+        self.thumbnails = thumbnails
         // All of the app's windows at once, so that going round them doesn't wait.
-        thumbnails?.load(appWindows.compactMap(\.id))
+        thumbnails.load(appWindows.compactMap(\.id))
 
-        panel?.preview(.init(
-            title: window.title, isMinimized: window.isMinimized,
-            position: selection.window + 1, count: appWindows.count,
-            picture: window.id.flatMap { thumbnails?.images[$0] }, icon: icon(of: apps[selection.app])))
-    }
-
-    private func icon(of app: NSRunningApplication) -> NSImage {
-        app.icon ?? NSWorkspace.shared.icon(for: .application)
+        let details = [
+            appWindows.count > 1 ? "\(selection.window + 1) of \(appWindows.count)" : nil,
+            window.isMinimized ? "Minimised" : nil,
+        ]
+        panel?.preview(WindowCard(
+            title: window.title, detail: details.compactMap { $0 }.joined(separator: " · "),
+            picture: window.id.flatMap { thumbnails.images[$0] }, icon: apps[selection.app].displayIcon))
     }
 
     /// Closes the window being previewed, or with none, quits the selected app. Either may

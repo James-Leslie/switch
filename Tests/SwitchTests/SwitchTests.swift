@@ -150,7 +150,8 @@ import Testing
 
     @Test func aFloatingWindowSnapsToThatHalfAndIsKept() {
         let move = move(.left, from: floating, on: [laptop])
-        #expect(move == .init(frame: CGRect(x: 0, y: 25, width: 720, height: 875), savedFrame: floating))
+        #expect(move?.frame == CGRect(x: 0, y: 25, width: 720, height: 875))
+        #expect(move?.savedFrame == floating)
     }
 
     @Test func snappingTheOtherWayRestoresTheWindow() {
@@ -160,12 +161,14 @@ import Testing
 
     @Test func withNothingToRestoreItCrossesToTheOtherHalf() {
         let move = move(.left, from: Snapping.half(.right, of: laptop), on: [laptop])
-        #expect(move == .init(frame: Snapping.half(.left, of: laptop), savedFrame: nil))
+        #expect(move?.frame == Snapping.half(.left, of: laptop))
+        #expect(move?.savedFrame == nil)
     }
 
     @Test func snappingAgainMovesToTheNextDisplayAndStaysRestorable() {
         let move = move(.left, from: Snapping.half(.left, of: laptop), on: [laptop, external], saved: floating)
-        #expect(move == .init(frame: Snapping.half(.right, of: external), savedFrame: floating))
+        #expect(move?.frame == Snapping.half(.right, of: external))
+        #expect(move?.savedFrame == floating)
     }
 
     @Test func snappingAgainWithNoDisplayThatWayStays() {
@@ -194,7 +197,31 @@ import Testing
         let fromHalf = Snapping.fill(frame: Snapping.half(.left, of: laptop), screens: [laptop], savedFrame: floating)
         #expect(fromHalf == .init(frame: laptop, savedFrame: floating))
         let toHalf = move(.right, from: laptop, on: [laptop], saved: floating)
-        #expect(toHalf == .init(frame: Snapping.half(.right, of: laptop), savedFrame: floating))
+        #expect(toHalf?.frame == Snapping.half(.right, of: laptop))
+        #expect(toHalf?.savedFrame == floating)
+    }
+
+    /// Going into a half leaves the other half of that screen to offer; anything else doesn't.
+    @Test func onlyAWindowGoingIntoAHalfLeavesSpaceBesideIt() {
+        #expect(move(.left, from: floating, on: [laptop])?.spaceBeside == Snapping.half(.right, of: laptop))
+        #expect(move(.right, from: Snapping.half(.left, of: laptop), on: [laptop])?.spaceBeside
+            == Snapping.half(.left, of: laptop))
+        let across = move(.left, from: Snapping.half(.left, of: laptop), on: [laptop, external], saved: floating)
+        #expect(across?.spaceBeside == Snapping.half(.left, of: external))
+
+        let restored = move(.left, from: Snapping.half(.right, of: laptop), on: [laptop], saved: floating)
+        #expect(restored?.spaceBeside == nil)
+        #expect(Snapping.fill(frame: floating, screens: [laptop], savedFrame: nil)?.spaceBeside == nil)
+    }
+
+    @Test func aWindowChosenForTheSpaceGoesThereAndCanGoBack() {
+        let space = Snapping.half(.right, of: laptop)
+        let move = Snapping.place(frame: floating, in: space, screens: [laptop, external], savedFrame: nil)
+        #expect(move == .init(frame: space, savedFrame: floating))
+        // One that was snapped somewhere else keeps the frame from before that.
+        let snapped = Snapping.half(.left, of: external)
+        let moved = Snapping.place(frame: snapped, in: space, screens: [laptop, external], savedFrame: floating)
+        #expect(moved == .init(frame: space, savedFrame: floating))
     }
 
     @Test func windowsThatFallShortOfTheHalfStillCountAsSnapped() {
@@ -210,6 +237,46 @@ import Testing
         #expect(Snapping.screenIndex(for: straddling, in: [laptop, external]) == 0)
         let offScreen = CGRect(x: -5000, y: 100, width: 100, height: 100)
         #expect(Snapping.screenIndex(for: offScreen, in: [laptop, external]) == 1)
+    }
+}
+
+@Suite struct GridSelectionTests {
+    /// Five things, three across: a full row, and a row of two.
+    @Test func arrowsStepThroughInOrderAndStopAtTheEnds() {
+        var selection = GridSelection(count: 5, columns: 3)
+        selection.move(across: -1)
+        #expect(selection.index == 0)
+        for _ in 0..<3 { selection.move(across: 1) }
+        #expect(selection.index == 3)
+        for _ in 0..<3 { selection.move(across: 1) }
+        #expect(selection.index == 4)
+    }
+
+    @Test func upAndDownMoveARow() {
+        var selection = GridSelection(count: 5, columns: 3)
+        selection.move(across: 1)
+        selection.move(down: 1)
+        #expect(selection.index == 4)
+        selection.move(down: 1)
+        #expect(selection.index == 4)
+        selection.move(down: -1)
+        #expect(selection.index == 1)
+        selection.move(down: -1)
+        #expect(selection.index == 1)
+    }
+
+    @Test func downOntoAShortRowGoesToItsLast() {
+        var selection = GridSelection(count: 5, columns: 3)
+        selection.move(across: 2)
+        selection.move(down: 1)
+        #expect(selection.index == 4)
+    }
+
+    @Test func anEmptyGridStaysPut() {
+        var selection = GridSelection(count: 0, columns: 3)
+        selection.move(across: 1)
+        selection.move(down: 1)
+        #expect(selection.index == 0)
     }
 }
 

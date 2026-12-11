@@ -21,11 +21,15 @@ just that window.
 
 ## Snap
 
-<img src="docs/snapping.gif" width="640" alt="Animation: Command and the left arrow snap a window to the left half of the screen, and Command and the right arrow put it back. The same again to the right half, and back. Then Command and the up arrow make it fill the screen, and the same keys put it back.">
+<img src="docs/snapping.gif" width="640" alt="Animation: Command and the left arrow snap a window to the left half of the screen. A picture of the other window appears in the right half, and Return snaps it there, side by side with the first. Command and the left arrow then put that window back where it was. Command and the up arrow make it fill the screen, and the same keys put it back.">
 
 **⌘←** snaps the front window to the left half of its screen, and **⌘→** to the right.
 Snap it back the other way and it returns to where it was. Snap it the same way again and
 it moves on to the next display.
+
+With one half taken, Switch offers your other windows for the half beside it. Choose one
+with the arrows and **Return**, or a click, and it fills the space. **Esc**, or just
+carrying on, leaves it empty. Nothing is offered when a window is already snapped there.
 
 **⌘↑** makes the window fill its screen, and **⌘↑** again puts it back.
 
@@ -43,16 +47,17 @@ Needs macOS 26 or later and the Command Line Tools (`xcode-select --install`).
 Then allow Switch under **System Settings → Privacy & Security → Accessibility**, which is
 what lets it see and move windows.
 
-The first time a preview is wanted, macOS asks whether Switch may record the screen, which
-is what a picture of a window takes. Without it the previews show each window's title
-and no picture; everything else works the same.
+The first time a picture of a window is wanted, macOS asks whether Switch may record the
+screen, which is what it takes. Without it windows are shown by title, with no picture;
+everything else works the same.
 
 ## Good to know
 
 - Switch never reads what you type. macOS tells it when one of its own shortcuts is
   pressed, and nothing else.
-- A window is only pictured when you go through its app's windows, and the pictures are
-  dropped when the switcher closes. Nothing is saved or sent anywhere.
+- Windows are only pictured to show them to you, in the switcher's preview and when
+  offering them a space, and the pictures are dropped straight after. Nothing is saved or
+  sent anywhere.
 - While it runs, Switch stands in for macOS's own ⌘-Tab, and hands it back when it quits.
   macOS has no official way to do that, so it uses an undocumented one. If Switch is ever
   force-quit, open it again or log out to get ⌘-Tab back.

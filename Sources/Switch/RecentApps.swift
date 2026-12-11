@@ -1,5 +1,10 @@
 import AppKit
 
+extension NSRunningApplication {
+    /// Its icon, or the plain one every app starts with.
+    var displayIcon: NSImage { icon ?? NSWorkspace.shared.icon(for: .application) }
+}
+
 /// The apps ⌘-Tab offers, most recently used first, the way macOS's own switcher orders them.
 final class RecentApps: NSObject {
     /// Called when an app quits.

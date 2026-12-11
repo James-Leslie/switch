@@ -53,8 +53,8 @@ import AppKit
             var preview: CGRect?
             if selection.isChoosingWindow {
                 let title = apps[selection.app].windows[selection.window]
-                previewView.content = .init(
-                    title: title, isMinimized: false, position: selection.window + 1, count: apps[selection.app].windows.count,
+                previewView.card = WindowCard(
+                    title: title, detail: "\(selection.window + 1) of \(apps[selection.app].windows.count)",
                     picture: Stage.thumbnail(of: windows.first { $0.title == title }!), icon: apps[selection.app].app.icon)
                 preview = CGRect(
                     origin: CGPoint(x: panel.minX + view.selectedTileMidX - PreviewView.size.width / 2,
@@ -93,40 +93,75 @@ import AppKit
         return frames
     }
 
-    /// ⌘← to the left half and ⌘→ back out, ⌘→ to the right half and ⌘← back out, then ⌘↑ to
-    /// fill the screen and ⌘↑ back out.
+    /// ⌘← puts Trip notes in the left half, and Inbox is offered the right: Return takes it.
+    /// ⌘← brings Inbox back out, then ⌘↑ fills the screen with it and ⌘↑ again puts it back.
     static func snapping() -> [Stage.Frame] {
-        let behind = Stage.Window(app: mail, title: "Inbox", frame: CGRect(x: 500, y: 250, width: 340, height: 270))
-        var window = Stage.Window(app: writer, title: "Trip notes", frame: CGRect(x: 230, y: 110, width: 420, height: 320))
-        var savedFrame: CGRect?
-        var frames: [Stage.Frame] = [(Stage.picture(windows: [behind, window]), 1.0)]
-
-        let sides: [(side: SnapSide?, arrow: String)] = [
-            (.left, "←"), (.right, "→"), (.right, "→"), (.left, "←"), (nil, "↑"), (nil, "↑"),
+        // Back to front.
+        var windows = [
+            Stage.Window(app: mail, title: "Inbox", frame: CGRect(x: 500, y: 250, width: 340, height: 270)),
+            Stage.Window(app: writer, title: "Trip notes", frame: CGRect(x: 230, y: 110, width: 420, height: 320)),
         ]
-        for (side, arrow) in sides {
-            frames.append((Stage.picture(windows: [behind, window], keys: [("⌘", true)]), 0.3))
-            let screens = [Stage.usableArea]
-            let decided = if let side {
-                Snapping.move(side, frame: window.frame, screens: screens, savedFrame: savedFrame)
-            } else {
-                Snapping.fill(frame: window.frame, screens: screens, savedFrame: savedFrame)
-            }
-            guard let move = decided else { continue }
-            savedFrame = move.savedFrame
-            // Real windows jump; here they glide for a moment, so the eye can follow.
-            let from = window.frame
+        var front: Stage.Window { windows[windows.count - 1] }
+        let screens = [Stage.usableArea]
+        var savedFrames: [String: CGRect] = [:]
+        var frames: [Stage.Frame] = [(Stage.picture(windows: windows), 1.0)]
+
+        func holdCommand() {
+            frames.append((Stage.picture(windows: windows, keys: [("⌘", true)]), 0.3))
+        }
+        /// Moves the front window as `move` says, with `keys` showing a key going down as it
+        /// sets off. Real windows jump; here they glide for a moment, so the eye can follow.
+        func play(_ move: Snapping.Move, keys: (_ isPressed: Bool) -> [Stage.Key]) {
+            let index = windows.count - 1
+            savedFrames[front.title] = move.savedFrame
+            let from = front.frame
             let steps = 5
             for step in 1...steps {
                 let t = CGFloat(step) / CGFloat(steps)
                 let eased = t * t * (3 - 2 * t)
                 func between(_ a: CGFloat, _ b: CGFloat) -> CGFloat { (a + (b - a) * eased).rounded() }
-                window.frame = CGRect(
+                windows[index].frame = CGRect(
                     x: between(from.minX, move.frame.minX), y: between(from.minY, move.frame.minY),
                     width: between(from.width, move.frame.width), height: between(from.height, move.frame.height))
-                let keys = [("⌘", false), (arrow, step < steps)]
-                frames.append((Stage.picture(windows: [behind, window], keys: keys), step < steps ? 0.035 : 1.2))
+                frames.append((Stage.picture(windows: windows, keys: keys(step < steps)), step < steps ? 0.035 : 1.2))
             }
+        }
+
+        // ⌘←: Trip notes goes to the left half, which leaves the right half to offer.
+        holdCommand()
+        let left = Snapping.move(.left, frame: front.frame, screens: screens, savedFrame: nil)!
+        play(left) { [("⌘", false), ("←", $0)] }
+        frames[frames.count - 1].seconds = 0.4
+
+        // The snap assist, in that space, offering the one other window.
+        let space = left.spaceBeside!
+        let inbox = windows[0]
+        let assist = SnapAssistView()
+        let size = assist.load(
+            [WindowCard(title: inbox.title, detail: inbox.app.name, picture: Stage.thumbnail(of: inbox), icon: inbox.app.icon)],
+            columns: 1)
+        assist.frame = CGRect(origin: .zero, size: size)
+        for (keys, seconds) in [([], 1.3), ([("return", true)], 0.22)] as [([Stage.Key], Double)] {
+            let image = Stage.picture(windows: windows, keys: keys) { desktop in
+                Stage.drawGlassPanel(over: desktop, in: Snapping.centred(size, in: space), cornerRadius: SwitcherPanel.cornerRadius) {
+                    assist.draw(assist.bounds)
+                }
+            }
+            frames.append((image, seconds))
+        }
+
+        // Return: Inbox comes forward and takes the space.
+        windows.append(windows.remove(at: 0))
+        play(Snapping.place(frame: front.frame, in: space, screens: screens, savedFrame: nil)) { [("return", $0)] }
+
+        // ⌘← brings Inbox back out. ⌘↑ fills the screen with it, and ⌘↑ again puts it back.
+        for arrow in ["←", "↑", "↑"] {
+            holdCommand()
+            let saved = savedFrames[front.title]
+            let move = arrow == "←"
+                ? Snapping.move(.left, frame: front.frame, screens: screens, savedFrame: saved)
+                : Snapping.fill(frame: front.frame, screens: screens, savedFrame: saved)
+            play(move!) { [("⌘", false), (arrow, $0)] }
         }
         frames[frames.count - 1].seconds = 2.0
         return frames

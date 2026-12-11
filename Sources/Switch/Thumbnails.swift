@@ -19,8 +19,8 @@ enum ScreenRecording {
     }
 }
 
-/// Small pictures of windows for the switcher's preview, taken as they're asked for and kept
-/// only while the switcher is open.
+/// Small pictures of windows, for the switcher's preview and the snap assist. They are taken
+/// as they're asked for, and kept only for as long as this is.
 final class Thumbnails {
     /// The pictures taken so far.
     private(set) var images: [CGWindowID: CGImage] = [:]
@@ -33,10 +33,12 @@ final class Thumbnails {
     /// straight away.
     private let windows: Task<[CGWindowID: SCWindow], Never>
 
-    /// `onChange` is called as each picture arrives.
+    /// `onChange` is called as each picture arrives. The first time pictures are wanted is
+    /// when macOS asks whether Switch may take them.
     init(fitting size: CGSize, onChange: @escaping () -> Void) {
         self.size = size
         self.onChange = onChange
+        if !ScreenRecording.isAllowed { ScreenRecording.request() }
         windows = Task {
             guard ScreenRecording.isAllowed,
                   let content = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
