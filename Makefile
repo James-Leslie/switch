@@ -15,15 +15,16 @@ install: app    ## Build, copy to /Applications, and launch
 		echo "/Applications/Switch.app is a different app; not replacing it"; exit 1; \
 	fi
 	@$(MAKE) --no-print-directory stop
+	@# macOS ties what it has allowed an app to how the app is signed. When that changes, as it
+	@# does with every ad-hoc signed build, the old permissions stay switched on in System
+	@# Settings without working. Forgotten, so that Switch asks again.
+	@if [ "$$(codesign -dr - /Applications/Switch.app 2>&1 | grep designated)" != "$$(codesign -dr - build/Switch.app 2>&1 | grep designated)" ]; then \
+		tccutil reset Accessibility com.jamesleslie.Switch >/dev/null 2>&1; \
+		tccutil reset ScreenCapture com.jamesleslie.Switch >/dev/null 2>&1; \
+		echo "Signed differently from the installed app: Switch will ask for its permissions again"; \
+	fi
 	rm -rf /Applications/Switch.app
 	cp -R build/Switch.app /Applications/Switch.app
-	@# To macOS an ad-hoc signed build is a new app each time, and what was allowed for the last
-	@# one stays switched on in System Settings without working. Forgotten, so Switch asks again.
-	@if codesign -dv /Applications/Switch.app 2>&1 | grep -q "Signature=adhoc"; then \
-		tccutil reset Accessibility com.jamesleslie.Switch >/dev/null; \
-		tccutil reset ScreenCapture com.jamesleslie.Switch >/dev/null; \
-		echo "Ad-hoc signed: Switch will ask for its permissions again"; \
-	fi
 	open /Applications/Switch.app
 
 test:           ## Run the tests (the plugin path is needed with Command Line Tools and no Xcode)
