@@ -46,6 +46,7 @@ enum Snapping {
     ///   snapped (or, with none, to this half).
     /// - Already in that half, it moves on to the far half of the next screen that way, if
     ///   there is one.
+    /// - Filling its screen, it goes to that half, and `savedFrame` is still kept.
     ///
     /// `screens` are the screens' usable areas, without the menu bar and Dock.
     static func move(_ side: SnapSide, frame: CGRect, screens: [CGRect], savedFrame: CGRect?) -> Move? {
@@ -55,15 +56,38 @@ enum Snapping {
 
         if isSnapped(frame, to: half(side.opposite, of: area)) {
             guard let savedFrame else { return Move(frame: half(side, of: area), savedFrame: nil) }
-            // A window snapped across to another screen comes back at its old size, but here.
-            let isHere = area.contains(CGPoint(x: savedFrame.midX, y: savedFrame.midY))
-            return Move(frame: isHere ? savedFrame : centred(savedFrame.size, in: area), savedFrame: nil)
+            return Move(frame: restored(savedFrame, in: area), savedFrame: nil)
         }
         if isSnapped(frame, to: half(side, of: area)) {
             guard let next = neighbour(of: index, toThe: side, in: screens) else { return nil }
             return Move(frame: half(side.opposite, of: screens[next]), savedFrame: savedFrame)
         }
-        return Move(frame: half(side, of: area), savedFrame: frame)
+        return Move(frame: half(side, of: area), savedFrame: frameToKeep(savedFrame, for: frame, in: area))
+    }
+
+    /// What filling does to a window at `frame`: it takes up its whole screen, or, filling it
+    /// already, goes back to `savedFrame`. Nil to leave it where it is.
+    static func fill(frame: CGRect, screens: [CGRect], savedFrame: CGRect?) -> Move? {
+        guard !screens.isEmpty else { return nil }
+        let area = screens[screenIndex(for: frame, in: screens)]
+        guard isSnapped(frame, to: area) else {
+            return Move(frame: area, savedFrame: frameToKeep(savedFrame, for: frame, in: area))
+        }
+        return savedFrame.map { Move(frame: restored($0, in: area), savedFrame: nil) }
+    }
+
+    /// The frame to go back to once a window at `frame` is snapped: the one already kept if a
+    /// snap put it where it is, in a half of `area` or filling it, and otherwise `frame`.
+    private static func frameToKeep(_ savedFrame: CGRect?, for frame: CGRect, in area: CGRect) -> CGRect? {
+        let places = [area, half(.left, of: area), half(.right, of: area)]
+        return places.contains { isSnapped(frame, to: $0) } ? savedFrame : frame
+    }
+
+    /// Where a window goes back to. One snapped across to another screen comes back at its
+    /// old size, but in the middle of the screen it is on now.
+    private static func restored(_ savedFrame: CGRect, in area: CGRect) -> CGRect {
+        let isHere = area.contains(CGPoint(x: savedFrame.midX, y: savedFrame.midY))
+        return isHere ? savedFrame : centred(savedFrame.size, in: area)
     }
 
     /// The screen a window is on: the one holding most of it, or failing that the nearest.
@@ -105,11 +129,20 @@ enum Snapping {
 }
 
 /// Snaps the front window, and keeps each window's frame from before it was snapped so that
-/// it can go back to it. `Snapping.move` decides both.
+/// it can go back to it. `Snapping` decides both.
 final class Snapper {
     private var savedFrames: [(window: AXUIElement, frame: CGRect)] = []
 
     func snap(_ side: SnapSide) {
+        place { Snapping.move(side, frame: $0, screens: $1, savedFrame: $2) }
+    }
+
+    func fill() {
+        place(Snapping.fill)
+    }
+
+    /// Moves the front window as `decide` says, given its frame, the screens and its saved frame.
+    private func place(_ decide: (CGRect, [CGRect], CGRect?) -> Snapping.Move?) {
         guard let app = NSWorkspace.shared.frontmostApplication else { return }
         let appElement = AXUIElementCreateApplication(app.processIdentifier)
         // Full-screen windows and ones of a fixed size, like most dialogs, stay as they are.
@@ -126,7 +159,7 @@ final class Snapper {
         let mainHeight = NSScreen.screens.first?.frame.height ?? 0
         let screens = NSScreen.screens.map { Snapping.accessibilityRect($0.visibleFrame, mainScreenHeight: mainHeight) }
         let saved = savedFrames.first { CFEqual($0.window, window) }?.frame
-        guard let move = Snapping.move(side, frame: frame, screens: screens, savedFrame: saved) else { return }
+        guard let move = decide(frame, screens, saved) else { return }
 
         savedFrames.removeAll { CFEqual($0.window, window) }
         if let savedFrame = move.savedFrame {

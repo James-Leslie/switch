@@ -1,8 +1,8 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Which keys snap windows. ⌘← and ⌘→ unless changed, but in text those also move to the
-/// start and end of a line, so ⌃⌥← and ⌃⌥→ are offered instead.
+/// Which keys snap windows. ⌘ with ←, → and ↑ unless changed, but in text those also move to
+/// the ends of a line and the top of a document, so ⌃⌥ with the same arrows is offered instead.
 enum SnapKeys: String, CaseIterable {
     case command, controlOption
 
@@ -23,8 +23,8 @@ enum SnapKeys: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .command: "⌘← and ⌘→"
-        case .controlOption: "⌃⌥← and ⌃⌥→"
+        case .command: "⌘←, ⌘→ and ⌘↑"
+        case .controlOption: "⌃⌥←, ⌃⌥→ and ⌃⌥↑"
         }
     }
 
@@ -40,6 +40,7 @@ final class Shortcuts {
     enum Action: Equatable {
         case switcher(Switcher.Command)
         case snap(SnapSide)
+        case fill
         /// Taken from the app in front, and ignored.
         case nothing
     }
@@ -104,6 +105,7 @@ final class Shortcuts {
             return all + [
                 Shortcut(key: kVK_LeftArrow, modifiers: snapKeys.carbonModifiers, action: .snap(.left)),
                 Shortcut(key: kVK_RightArrow, modifiers: snapKeys.carbonModifiers, action: .snap(.right)),
+                Shortcut(key: kVK_UpArrow, modifiers: snapKeys.carbonModifiers, action: .fill),
             ]
         }
         let keys: [(key: Int, action: Action)] = [

@@ -79,17 +79,26 @@ import AppKit
         return frames
     }
 
-    /// ⌘← to the left half, ⌘→ back out, ⌘→ to the right half, ⌘← back out.
+    /// ⌘← to the left half and ⌘→ back out, ⌘→ to the right half and ⌘← back out, then ⌘↑ to
+    /// fill the screen and ⌘↑ back out.
     static func snapping() -> [Stage.Frame] {
         let behind = Stage.Window(app: mail, title: "Inbox", frame: CGRect(x: 500, y: 250, width: 340, height: 270))
         var window = Stage.Window(app: writer, title: "Trip notes", frame: CGRect(x: 230, y: 110, width: 420, height: 320))
         var savedFrame: CGRect?
         var frames: [Stage.Frame] = [(Stage.picture(windows: [behind, window]), 1.0)]
 
-        for (side, arrow) in [(SnapSide.left, "←"), (.right, "→"), (.right, "→"), (.left, "←")] {
+        let sides: [(side: SnapSide?, arrow: String)] = [
+            (.left, "←"), (.right, "→"), (.right, "→"), (.left, "←"), (nil, "↑"), (nil, "↑"),
+        ]
+        for (side, arrow) in sides {
             frames.append((Stage.picture(windows: [behind, window], keys: [("⌘", true)]), 0.3))
-            guard let move = Snapping.move(side, frame: window.frame, screens: [Stage.usableArea], savedFrame: savedFrame)
-            else { continue }
+            let screens = [Stage.usableArea]
+            let decided = if let side {
+                Snapping.move(side, frame: window.frame, screens: screens, savedFrame: savedFrame)
+            } else {
+                Snapping.fill(frame: window.frame, screens: screens, savedFrame: savedFrame)
+            }
+            guard let move = decided else { continue }
             savedFrame = move.savedFrame
             // Real windows jump; here they glide for a moment, so the eye can follow.
             let from = window.frame

@@ -10,7 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private var statusLine: NSMenuItem!
     private var allowItem: NSMenuItem!
-    /// Snap Window Left and Right, each with its `SnapSide` as its represented object.
+    /// Snap Window Left, Right and Fill Screen, each with its `Shortcuts.Action` as its
+    /// represented object.
     private var snapItems: [NSMenuItem] = []
     /// The choices of snap shortcut, each with its `SnapKeys` as its represented object.
     private var snapKeyItems: [NSMenuItem] = []
@@ -42,7 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         switcher.onOpenChange = { [weak self] isOpen in self?.shortcuts.isSwitching = isOpen }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "rectangle.split.2x1", accessibilityDescription: "Switch")
+        statusItem.button?.image = StatusIcon.make()
         statusItem.menu = makeStatusMenu()
 
         restoreNativeSwitcherOnSignals()
@@ -72,6 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         switch action {
         case .switcher(let command): switcher.handle(command)
         case .snap(let side): snapper.snap(side)
+        case .fill: snapper.fill()
         case .nothing: break
         }
     }
@@ -121,13 +123,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(allowItem)
 
         menu.addItem(.separator())
-        for (side, title, symbol, key) in [
-            (SnapSide.left, "Snap Window Left", "rectangle.lefthalf.filled", NSLeftArrowFunctionKey),
-            (SnapSide.right, "Snap Window Right", "rectangle.righthalf.filled", NSRightArrowFunctionKey),
+        for (action, title, symbol, key) in [
+            (Shortcuts.Action.snap(.left), "Snap Window Left", "rectangle.lefthalf.filled", NSLeftArrowFunctionKey),
+            (.snap(.right), "Snap Window Right", "rectangle.righthalf.filled", NSRightArrowFunctionKey),
+            (.fill, "Fill Screen", "rectangle.fill", NSUpArrowFunctionKey),
         ] {
             let snap = item(title, symbol: symbol, action: #selector(snapFromMenu(_:)))
             snap.keyEquivalent = String(Character(UnicodeScalar(key)!))
-            snap.representedObject = side
+            snap.representedObject = action
             snapItems.append(snap)
             menu.addItem(snap)
         }
@@ -186,8 +189,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     /// The menu bar icon's menu doesn't take focus from the app in front, so its window is
     /// still the focused one.
     @objc private func snapFromMenu(_ sender: NSMenuItem) {
-        guard let side = sender.representedObject as? SnapSide else { return }
-        snapper.snap(side)
+        guard let action = sender.representedObject as? Shortcuts.Action else { return }
+        perform(action)
     }
 
     @objc private func chooseSnapKeys(_ sender: NSMenuItem) {

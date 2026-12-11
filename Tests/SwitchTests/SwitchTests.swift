@@ -122,6 +122,22 @@ import Testing
         #expect(move?.savedFrame == nil)
     }
 
+    @Test func fillingTakesTheWholeScreenAndFillingAgainRestores() {
+        let fill = Snapping.fill(frame: floating, screens: [laptop], savedFrame: nil)
+        #expect(fill == .init(frame: laptop, savedFrame: floating))
+        let back = Snapping.fill(frame: laptop, screens: [laptop], savedFrame: floating)
+        #expect(back == .init(frame: floating, savedFrame: nil))
+        #expect(Snapping.fill(frame: laptop, screens: [laptop], savedFrame: nil) == nil)
+    }
+
+    /// Through halves and fills alike, the frame from before the first snap is the one kept.
+    @Test func movingBetweenAHalfAndFillingKeepsTheOriginalFrame() {
+        let fromHalf = Snapping.fill(frame: Snapping.half(.left, of: laptop), screens: [laptop], savedFrame: floating)
+        #expect(fromHalf == .init(frame: laptop, savedFrame: floating))
+        let toHalf = move(.right, from: laptop, on: [laptop], saved: floating)
+        #expect(toHalf == .init(frame: Snapping.half(.right, of: laptop), savedFrame: floating))
+    }
+
     @Test func windowsThatFallShortOfTheHalfStillCountAsSnapped() {
         // Terminal sizes itself in whole characters and lines.
         let half = Snapping.half(.left, of: laptop)
@@ -161,6 +177,7 @@ import Testing
         let idle = Shortcuts.shortcuts(whileSwitching: false, snapKeys: .command)
         #expect(action(kVK_LeftArrow, cmdKey, in: idle) == .snap(.left))
         #expect(action(kVK_RightArrow, cmdKey, in: idle) == .snap(.right))
+        #expect(action(kVK_UpArrow, cmdKey, in: idle) == .fill)
 
         let switching = Shortcuts.shortcuts(whileSwitching: true, snapKeys: .command)
         #expect(action(kVK_LeftArrow, cmdKey, in: switching) == .switcher(.previousApp))
@@ -171,18 +188,20 @@ import Testing
         #expect(action(kVK_Escape, cmdKey, in: switching) == .switcher(.cancel))
     }
 
-    /// Outside the switcher, only ⌘Tab and the two snap keys are taken from other apps.
+    /// Outside the switcher, only ⌘Tab and the three snap keys are taken from other apps.
     @Test func nothingElseIsHeldWhileIdle() {
-        #expect(Shortcuts.shortcuts(whileSwitching: false, snapKeys: .command).count == 4)
-        #expect(Shortcuts.shortcuts(whileSwitching: false, snapKeys: .controlOption).count == 4)
+        #expect(Shortcuts.shortcuts(whileSwitching: false, snapKeys: .command).count == 5)
+        #expect(Shortcuts.shortcuts(whileSwitching: false, snapKeys: .controlOption).count == 5)
     }
 
-    /// With the other snap keys chosen, ⌘← and ⌘→ go on moving through text.
+    /// With the other snap keys chosen, ⌘ and the arrows go on moving through text.
     @Test func theOtherSnapKeysLeaveCommandArrowsToTheApp() {
         let idle = Shortcuts.shortcuts(whileSwitching: false, snapKeys: .controlOption)
         #expect(action(kVK_LeftArrow, cmdKey, in: idle) == nil)
         #expect(action(kVK_LeftArrow, controlKey | optionKey, in: idle) == .snap(.left))
         #expect(action(kVK_RightArrow, controlKey | optionKey, in: idle) == .snap(.right))
+        #expect(action(kVK_UpArrow, cmdKey, in: idle) == nil)
+        #expect(action(kVK_UpArrow, controlKey | optionKey, in: idle) == .fill)
     }
 
     @Test func theSwitchersKeysWorkWithShiftStillDown() {

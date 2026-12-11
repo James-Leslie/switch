@@ -17,14 +17,16 @@ lists them underneath: **↑** and **↓** choose one. Let go of **⌘** to go t
 
 ## Snap
 
-<img src="docs/snapping.gif" width="640" alt="Animation: Command and the left arrow snap a window to the left half of the screen, and Command and the right arrow put it back. The same again to the right half, and back.">
+<img src="docs/snapping.gif" width="640" alt="Animation: Command and the left arrow snap a window to the left half of the screen, and Command and the right arrow put it back. The same again to the right half, and back. Then Command and the up arrow make it fill the screen, and the same keys put it back.">
 
 **⌘←** snaps the front window to the left half of its screen, and **⌘→** to the right.
 Snap it back the other way and it returns to where it was. Snap it the same way again and
 it moves on to the next display.
 
-⌘← and ⌘→ also move through text. To keep them for that, choose **⌃⌥← and ⌃⌥→** under
-**Snap Shortcuts** in Switch's menu.
+**⌘↑** makes the window fill its screen, and **⌘↑** again puts it back.
+
+These keys also move through text. To keep them for that, choose **⌃⌥←, ⌃⌥→ and ⌃⌥↑**
+under **Snap Shortcuts** in Switch's menu.
 
 ## Install
 
