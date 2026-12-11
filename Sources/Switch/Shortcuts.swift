@@ -112,9 +112,10 @@ final class Shortcuts {
             (kVK_LeftArrow, .switcher(.previousApp)), (kVK_RightArrow, .switcher(.nextApp)),
             (kVK_UpArrow, .switcher(.previousWindow)), (kVK_DownArrow, .switcher(.nextWindow)),
             (kVK_Return, .switcher(.commit)), (kVK_Escape, .switcher(.cancel)),
-            // In macOS's switcher these quit and hide the selected app. Here they do nothing,
-            // but must not reach the app in front, which would quit or hide itself.
-            (kVK_ANSI_Q, .nothing), (kVK_ANSI_H, .nothing),
+            (kVK_ANSI_Q, .switcher(.quit)),
+            // In macOS's switcher this hides the selected app. Here it does nothing, but must
+            // not reach the app in front, which would hide itself.
+            (kVK_ANSI_H, .nothing),
         ]
         // Shift may still be down from ⌘⇧Tab, so each is held with and without it.
         for modifiers in [cmdKey, cmdKey | shiftKey] {

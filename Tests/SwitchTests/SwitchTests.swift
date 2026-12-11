@@ -66,6 +66,51 @@ import Testing
         #expect(!selection.isChoosingWindow)
     }
 
+    @Test func whenAnAppQuitsTheSelectionStaysWithItsApp() {
+        var selection = SwitcherSelection(windowCounts: [1, 3, 2, 1])
+        selection.moveApp(by: 2)
+        selection.moveWindow(by: 1)
+        // One before it in the row: the same app is selected, one place along.
+        selection.removeApp(at: 0)
+        #expect(selection.windowCounts == [3, 2, 1])
+        #expect(selection.app == 1)
+        #expect(selection.window == 1)
+        #expect(selection.isChoosingWindow)
+        // One after it: nothing moves.
+        selection.removeApp(at: 2)
+        #expect(selection.app == 1)
+        #expect(selection.window == 1)
+    }
+
+    @Test func whenTheSelectedAppQuitsTheNextTakesItsPlace() {
+        var selection = SwitcherSelection(windowCounts: [1, 3, 2])
+        selection.moveApp(by: 1)
+        selection.moveWindow(by: 2)
+        selection.removeApp(at: 1)
+        #expect(selection.app == 1)
+        #expect(selection.window == 0)
+        #expect(!selection.isChoosingWindow)
+        // The last in the row has nothing after it, so the one before is selected.
+        selection.removeApp(at: 1)
+        #expect(selection.app == 0)
+    }
+
+    @Test func closingAWindowSelectsTheOneThatTakesItsPlace() {
+        var selection = SwitcherSelection(windowCounts: [1, 3])
+        selection.moveApp(by: 1)
+        selection.moveWindow(by: 2)
+        selection.setWindowCount(2, ofApp: 1)
+        #expect(selection.window == 1)
+        #expect(selection.isChoosingWindow)
+        // Another app's windows closing changes nothing here.
+        selection.setWindowCount(0, ofApp: 0)
+        #expect(selection.window == 1)
+        // With its last window closed, there is nothing left to choose between.
+        selection.setWindowCount(0, ofApp: 1)
+        #expect(selection.window == 0)
+        #expect(!selection.isChoosingWindow)
+    }
+
     @Test func clickingAnAppSelectsItsFrontWindow() {
         var selection = SwitcherSelection(windowCounts: [3, 3])
         selection.moveWindow(by: 2)
@@ -224,10 +269,11 @@ import Testing
         #expect(action(kVK_Escape, cmdKey | shiftKey, in: switching) == .switcher(.cancel))
     }
 
-    /// ⌘Q and ⌘H must not reach the app in front while the switcher is open.
-    @Test func quitAndHideAreSwallowedWhileSwitching() {
+    /// ⌘Q and ⌘H must not reach the app in front while the switcher is open: one is for the
+    /// selected app, and the other does nothing.
+    @Test func quitAndHideAreKeptFromTheAppInFrontWhileSwitching() {
         let switching = Shortcuts.shortcuts(whileSwitching: true, snapKeys: .command)
-        #expect(action(kVK_ANSI_Q, cmdKey, in: switching) == .nothing)
+        #expect(action(kVK_ANSI_Q, cmdKey, in: switching) == .switcher(.quit))
         #expect(action(kVK_ANSI_H, cmdKey, in: switching) == .nothing)
         let idle = Shortcuts.shortcuts(whileSwitching: false, snapKeys: .command)
         #expect(action(kVK_ANSI_Q, cmdKey, in: idle) == nil)

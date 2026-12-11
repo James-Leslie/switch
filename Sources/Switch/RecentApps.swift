@@ -2,6 +2,9 @@ import AppKit
 
 /// The apps ⌘-Tab offers, most recently used first, the way macOS's own switcher orders them.
 final class RecentApps: NSObject {
+    /// Called when an app quits.
+    var onQuit: (NSRunningApplication) -> Void = { _ in }
+
     /// Process IDs, most recently active first. Apps never seen active go after these.
     private var order: [pid_t] = []
 
@@ -59,5 +62,6 @@ final class RecentApps: NSObject {
     @objc private func didTerminate(_ notification: Notification) {
         guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
         order.removeAll { $0 == app.processIdentifier }
+        onQuit(app)
     }
 }

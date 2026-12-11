@@ -114,6 +114,12 @@ struct AppWindow {
         }
     }
 
+    /// Presses the window's close button, as a click would. The app may ask about unsaved
+    /// changes rather than close it.
+    func close() {
+        element.element(kAXCloseButtonAttribute)?.perform(kAXPressAction)
+    }
+
     /// Brings `window` to the front, or without one just the app, as it last left itself.
     static func focus(_ window: AppWindow?, of app: NSRunningApplication) {
         if app.isHidden { app.unhide() }

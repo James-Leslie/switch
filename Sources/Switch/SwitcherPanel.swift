@@ -43,7 +43,9 @@ final class SwitcherPanel {
     }
 
     func present(_ items: [SwitcherView.Item], selection: SwitcherSelection) {
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
+        // On the screen with the pointer, and once showing, it stays where it is.
+        guard let screen = (panel.isVisible ? panel.screen : nil)
+            ?? NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
             ?? NSScreen.main
         else { return }
         let area = screen.visibleFrame

@@ -6,8 +6,9 @@ simple, elegant and beautiful.
 - **Switch:** ⌘Tab shows the apps, most recent first, much as macOS does. An app with
   several windows is drawn as a stack of its icon. Tab/⇧Tab and ←/→ move between apps;
   ↑/↓ go round the selected app's windows, with a small preview of each under the row.
-  Letting go of ⌘ goes to the window, as do Return and a click; Esc cancels. A quick ⌘Tab
-  switches without the panel appearing.
+  Letting go of ⌘ goes to the window, as do Return and a click; Esc cancels. Q quits the
+  selected app, or closes the window being previewed. A quick ⌘Tab switches without the
+  panel appearing.
 - **Snap:** ⌘← and ⌘→ put the front window in half of its screen, the way Windows does:
   the other way puts it back, the same way again moves it to the next display. ⌘↑ makes
   it fill its screen, and again puts it back. ⌃⌥ can be chosen in place of ⌘, in the menu.
@@ -66,8 +67,13 @@ Settings are stored in the `com.jamesleslie.Switch` defaults.
   it. The setting outlives the process, so a crash leaves ⌘-Tab off until Switch is opened
   again or the user logs out.
 - **The switcher's other keys are held only while it is open.** Outside it, ⌘Tab and the
-  three snap keys are all Switch takes from other apps. Inside it, ⌘Q and ⌘H are taken and
-  ignored, so that they can't quit or hide the app in front.
+  three snap keys are all Switch takes from other apps. Inside it, ⌘Q and ⌘H are taken too, so
+  that they can't quit or hide the app in front: ⌘Q is for what's selected, and ⌘H does
+  nothing.
+- **⌘Q only asks.** The app may stop to ask about unsaved changes, so it leaves the row
+  when it has really quit, which `RecentApps` reports, and a closed window leaves when it
+  is gone from its app's windows, which are looked at again for up to a second. Finder is
+  never quit, as in macOS's own switcher.
 - **Letting go of ⌘ is found by asking**, sixty times a second while the switcher is open:
   a hotkey doesn't report it. Switch tells macOS it is busy meanwhile, or App Nap lets
   those timers run seconds late.

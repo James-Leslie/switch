@@ -5,7 +5,7 @@ import AppKit
 /// another app selects its frontmost window.
 struct SwitcherSelection: Equatable {
     /// How many windows each app has, in the order they're shown.
-    let windowCounts: [Int]
+    private(set) var windowCounts: [Int]
     private(set) var app = 0
     private(set) var window = 0
     /// Whether ↑ or ↓ has been pressed on this app: its windows are being gone through, and
@@ -34,6 +34,30 @@ struct SwitcherSelection: Equatable {
         isChoosingWindow = false
     }
 
+    /// Takes an app that has quit out of the row. The selection stays with the app it was on,
+    /// or if that is the one that quit, moves to the app that takes its place.
+    mutating func removeApp(at index: Int) {
+        guard windowCounts.indices.contains(index) else { return }
+        windowCounts.remove(at: index)
+        if index < app {
+            app -= 1
+        } else if index == app {
+            app = min(app, max(windowCounts.count - 1, 0))
+            window = 0
+            isChoosingWindow = false
+        }
+    }
+
+    /// An app has closed or opened windows. If it's the selected app, the selection stays in
+    /// the same place among them as far as it can, and with none left stops choosing.
+    mutating func setWindowCount(_ count: Int, ofApp index: Int) {
+        guard windowCounts.indices.contains(index) else { return }
+        windowCounts[index] = count
+        guard index == app else { return }
+        window = min(window, max(count - 1, 0))
+        if count == 0 { isChoosingWindow = false }
+    }
+
     private static func wrapped(_ index: Int, count: Int) -> Int {
         (index % count + count) % count
     }
@@ -44,6 +68,8 @@ struct SwitcherSelection: Equatable {
 final class Switcher {
     enum Command {
         case nextApp, previousApp, nextWindow, previousWindow, commit, cancel
+        /// Quits the selected app, or closes the window being previewed.
+        case quit
     }
 
     /// Called when the switcher opens and when it closes, however it closes.
@@ -66,6 +92,7 @@ final class Switcher {
 
     init(recents: RecentApps) {
         self.recents = recents
+        recents.onQuit = { [weak self] app in self?.remove(app) }
     }
 
     func handle(_ command: Command) {
@@ -83,6 +110,11 @@ final class Switcher {
             // Reaching for a window means choosing with care: no need to wait.
             showPanel()
             selection?.moveWindow(by: command == .nextWindow ? 1 : -1)
+        case .quit:
+            // The panel shows at once here too, so that it's plain what is going.
+            showPanel()
+            quit()
+            return
         case .commit:
             commit()
             return
@@ -119,17 +151,22 @@ final class Switcher {
         selection.select(app: app)
         self.selection = selection
 
-        let items = zip(apps, windows).map { app, windows in
-            SwitcherView.Item(name: app.localizedName ?? "", icon: icon(of: app), windowCount: windows.count)
-        }
-        let panel = panel ?? SwitcherPanel(
+        panel = panel ?? SwitcherPanel(
             onPickApp: { [weak self] app in
                 self?.selection?.select(app: app)
                 self?.commit()
             },
             onPickWindow: { [weak self] in self?.commit() })
-        self.panel = panel
-        panel.present(items, selection: selection)
+        showRow()
+    }
+
+    /// Shows the row of apps as it now stands.
+    private func showRow() {
+        guard let selection, let windows else { return }
+        let items = zip(apps, windows).map { app, windows in
+            SwitcherView.Item(name: app.localizedName ?? "", icon: icon(of: app), windowCount: windows.count)
+        }
+        panel?.present(items, selection: selection)
     }
 
     /// Shows the selected window in the preview while windows are being chosen between, and
@@ -160,6 +197,51 @@ final class Switcher {
 
     private func icon(of app: NSRunningApplication) -> NSImage {
         app.icon ?? NSWorkspace.shared.icon(for: .application)
+    }
+
+    /// Closes the window being previewed, or with none, quits the selected app. Either may
+    /// stop to ask about unsaved changes, so the row only changes once something has gone.
+    private func quit() {
+        guard let selection else { return }
+        let app = apps[selection.app]
+        guard selection.isChoosingWindow, let appWindows = windows?[selection.app],
+              appWindows.indices.contains(selection.window)
+        else {
+            // Finder is the one app that macOS's own switcher won't quit.
+            if app.bundleIdentifier != "com.apple.finder" { app.terminate() }
+            return
+        }
+        let window = appWindows[selection.window]
+        window.close()
+        // Nothing says when a window has closed, so the app's windows are looked at again
+        // until this one is no longer among them, and for no more than a second.
+        Task { [weak self] in
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard let self, self.windows != nil, let index = self.apps.firstIndex(of: app) else { return }
+                let remaining = AppWindow.all(of: app)
+                guard !remaining.contains(where: { CFEqual($0.element, window.element) }) else { continue }
+                self.windows?[index] = remaining
+                self.selection?.setWindowCount(remaining.count, ofApp: index)
+                self.showRow()
+                self.showPreview()
+                return
+            }
+        }
+    }
+
+    /// Takes an app that has quit out of the row, if the switcher is open.
+    private func remove(_ app: NSRunningApplication) {
+        guard let index = apps.firstIndex(of: app) else { return }
+        apps.remove(at: index)
+        windows?.remove(at: index)
+        selection?.removeApp(at: index)
+        guard !apps.isEmpty else {
+            close()
+            return
+        }
+        showRow()
+        showPreview()
     }
 
     private func commit() {

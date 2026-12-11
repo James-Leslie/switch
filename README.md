@@ -16,6 +16,9 @@ to go to the one showing.
 **Tab** and **⇧Tab**, or **←** and **→**, move between apps, and **Esc** cancels. A quick
 ⌘Tab still flips straight back to the app you were in.
 
+**Q** quits the selected app. With one of its windows showing in the preview, it closes
+just that window.
+
 ## Snap
 
 <img src="docs/snapping.gif" width="640" alt="Animation: Command and the left arrow snap a window to the left half of the screen, and Command and the right arrow put it back. The same again to the right half, and back. Then Command and the up arrow make it fill the screen, and the same keys put it back.">
