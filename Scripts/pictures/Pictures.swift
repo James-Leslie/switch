@@ -1,8 +1,7 @@
 import AppKit
 
-// The README's two animations, docs/switching.gif and docs/snapping.gif. Both run Switch's
-// own code: the first draws the real switcher views as the real selection moves, the second
-// moves a window where the real snapping rules send it.
+// The README's animation, docs/switching.gif. It runs Switch's own code: the real switcher
+// views are drawn as the real selection moves.
 //
 //   pictures <folder to write into>
 @main struct Pictures {
@@ -16,7 +15,6 @@ import AppKit
         _ = NSApplication.shared
         let folder = URL(fileURLWithPath: CommandLine.arguments[1])
         Stage.writeGIF(switching(), to: folder.appendingPathComponent("switching.gif"))
-        Stage.writeGIF(snapping(), to: folder.appendingPathComponent("snapping.gif"))
     }
 
     /// ⌘Tab to Mail, Tab on to Browser, ↓ twice to its third window, and let go.
@@ -90,83 +88,6 @@ import AppKit
         let chosen = apps[selection.app].windows[selection.window]
         windows.append(windows.remove(at: windows.firstIndex { $0.title == chosen }!))
         frames.append((Stage.picture(windows: windows), 2.4))
-        return frames
-    }
-
-    /// ⌃⌥← puts Trip notes in the left half, and Inbox is offered the right: Return takes it.
-    /// ⌃⌥← brings Inbox back out, then ⌃⌥↑ fills the screen with it and ⌃⌥↑ again puts it back.
-    static func snapping() -> [Stage.Frame] {
-        // Back to front.
-        var windows = [
-            Stage.Window(app: mail, title: "Inbox", frame: CGRect(x: 500, y: 250, width: 340, height: 270)),
-            Stage.Window(app: writer, title: "Trip notes", frame: CGRect(x: 230, y: 110, width: 420, height: 320)),
-        ]
-        var front: Stage.Window { windows[windows.count - 1] }
-        let screens = [Stage.usableArea]
-        var savedFrames: [String: CGRect] = [:]
-        var frames: [Stage.Frame] = [(Stage.picture(windows: windows), 1.0)]
-
-        func holdModifiers() {
-            frames.append((Stage.picture(windows: windows, keys: [("⌃", true), ("⌥", true)]), 0.3))
-        }
-        func snapKeys(_ arrow: String) -> (Bool) -> [Stage.Key] {
-            { isPressed in [("⌃", false), ("⌥", false), (arrow, isPressed)] }
-        }
-        /// Moves the front window as `move` says, with `keys` showing a key going down as it
-        /// sets off. Real windows jump; here they glide for a moment, so the eye can follow.
-        func play(_ move: Snapping.Move, keys: (_ isPressed: Bool) -> [Stage.Key]) {
-            let index = windows.count - 1
-            savedFrames[front.title] = move.savedFrame
-            let from = front.frame
-            let steps = 5
-            for step in 1...steps {
-                let t = CGFloat(step) / CGFloat(steps)
-                let eased = t * t * (3 - 2 * t)
-                func between(_ a: CGFloat, _ b: CGFloat) -> CGFloat { (a + (b - a) * eased).rounded() }
-                windows[index].frame = CGRect(
-                    x: between(from.minX, move.frame.minX), y: between(from.minY, move.frame.minY),
-                    width: between(from.width, move.frame.width), height: between(from.height, move.frame.height))
-                frames.append((Stage.picture(windows: windows, keys: keys(step < steps)), step < steps ? 0.035 : 1.2))
-            }
-        }
-
-        // ⌃⌥←: Trip notes goes to the left half, which leaves the right half to offer.
-        holdModifiers()
-        let left = Snapping.move(.left, frame: front.frame, screens: screens, savedFrame: nil)!
-        play(left, keys: snapKeys("←"))
-        frames[frames.count - 1].seconds = 0.4
-
-        // The snap assist, in that space, offering the one other window.
-        let space = left.spaceBeside!
-        let inbox = windows[0]
-        let assist = SnapAssistView()
-        let size = assist.load(
-            [WindowCard(title: inbox.title, detail: inbox.app.name, picture: Stage.thumbnail(of: inbox), icon: inbox.app.icon)],
-            columns: 1)
-        assist.frame = CGRect(origin: .zero, size: size)
-        for (keys, seconds) in [([], 1.3), ([("return", true)], 0.22)] as [([Stage.Key], Double)] {
-            let image = Stage.picture(windows: windows, keys: keys) { desktop in
-                Stage.drawGlassPanel(over: desktop, in: Snapping.centred(size, in: space), cornerRadius: SwitcherPanel.cornerRadius) {
-                    assist.draw(assist.bounds)
-                }
-            }
-            frames.append((image, seconds))
-        }
-
-        // Return: Inbox comes forward and takes the space.
-        windows.append(windows.remove(at: 0))
-        play(Snapping.place(frame: front.frame, in: space, screens: screens, savedFrame: nil)) { [("return", $0)] }
-
-        // ⌃⌥← brings Inbox back out. ⌃⌥↑ fills the screen with it, and ⌃⌥↑ again puts it back.
-        for arrow in ["←", "↑", "↑"] {
-            holdModifiers()
-            let saved = savedFrames[front.title]
-            let move = arrow == "←"
-                ? Snapping.move(.left, frame: front.frame, screens: screens, savedFrame: saved)
-                : Snapping.fill(frame: front.frame, screens: screens, savedFrame: saved)
-            play(move!, keys: snapKeys(arrow))
-        }
-        frames[frames.count - 1].seconds = 2.0
         return frames
     }
 }

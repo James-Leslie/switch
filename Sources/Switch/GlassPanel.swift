@@ -1,13 +1,8 @@
 import AppKit
 
-/// A floating panel of glass around one view: what the switcher and the snap assist are
-/// both made of. It never activates Switch, so the app in front stays in front.
+/// A floating panel of glass around one view: what both of the switcher's panels are made
+/// of. It never activates Switch, so the app in front stays in front.
 final class GlassPanel: NSPanel {
-    /// Whether keys go to it while it shows. Without this it can't be typed into at all.
-    var takesKeyboard = false
-    /// Called when it has had the keyboard and loses it, to a click elsewhere or another app.
-    var onResignKey: () -> Void = {}
-
     private var content: NSView?
 
     convenience init(around view: NSView, cornerRadius: CGFloat) {
@@ -29,14 +24,6 @@ final class GlassPanel: NSPanel {
         contentView = glass
     }
 
-    /// A borderless window says no unless told otherwise.
-    override var canBecomeKey: Bool { takesKeyboard }
-
-    override func resignKey() {
-        super.resignKey()
-        onResignKey()
-    }
-
     /// Shows the panel at `frame`, in front of everything, with its view filling it.
     func show(at frame: CGRect) {
         setFrame(frame, display: false)
@@ -45,7 +32,7 @@ final class GlassPanel: NSPanel {
     }
 }
 
-/// A window as the switcher's preview and the snap assist show it: a picture, with its
+/// A window as the switcher's preview shows it: a picture, with its
 /// title and a quieter line of detail underneath.
 struct WindowCard {
     let title: String

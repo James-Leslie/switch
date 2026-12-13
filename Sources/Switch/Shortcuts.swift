@@ -1,47 +1,11 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Which keys snap windows. ⌃⌥ with ←, → and ↑ unless changed, which nothing else wants. ⌘
-/// with the same arrows is nearer to how Windows has it, and is offered instead, but in text
-/// those move to the ends of a line and the top of a document.
-enum SnapKeys: String, CaseIterable {
-    case controlOption, command
-
-    /// As Carbon's hotkeys want them.
-    var carbonModifiers: Int {
-        switch self {
-        case .command: cmdKey
-        case .controlOption: controlKey | optionKey
-        }
-    }
-
-    var menuModifierMask: NSEvent.ModifierFlags {
-        switch self {
-        case .command: [.command]
-        case .controlOption: [.control, .option]
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .command: "⌘←, ⌘→ and ⌘↑"
-        case .controlOption: "⌃⌥←, ⌃⌥→ and ⌃⌥↑"
-        }
-    }
-
-    static var current: SnapKeys {
-        get { UserDefaults.standard.string(forKey: "SnapKeys").flatMap(SnapKeys.init(rawValue:)) ?? .controlOption }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "SnapKeys") }
-    }
-}
-
 /// Switch's keys, held as system-wide shortcuts. For as long as it runs, and only then,
 /// macOS's own ⌘-Tab is off.
 final class Shortcuts {
     enum Action: Equatable {
         case switcher(Switcher.Command)
-        case snap(SnapSide)
-        case fill
         /// Taken from the app in front, and ignored.
         case nothing
     }
@@ -51,13 +15,6 @@ final class Shortcuts {
         /// Carbon's (`cmdKey` and the like).
         let modifiers: Int
         let action: Action
-    }
-
-    var snapKeys = SnapKeys.current {
-        didSet {
-            SnapKeys.current = snapKeys
-            register()
-        }
     }
 
     /// Whether the switcher is open. While it is, its other keys are held too, and letting go
@@ -95,20 +52,14 @@ final class Shortcuts {
         NativeCommandTab.setEnabled(true)
     }
 
-    /// The shortcuts to hold. ⌘Tab always; the snap keys until the switcher opens; and while
-    /// it is open, everything it answers to.
-    static func shortcuts(whileSwitching: Bool, snapKeys: SnapKeys) -> [Shortcut] {
+    /// The shortcuts to hold. ⌘Tab always; and while the switcher is open, everything it
+    /// answers to.
+    static func shortcuts(whileSwitching: Bool) -> [Shortcut] {
         var all = [
             Shortcut(key: kVK_Tab, modifiers: cmdKey, action: .switcher(.nextApp)),
             Shortcut(key: kVK_Tab, modifiers: cmdKey | shiftKey, action: .switcher(.previousApp)),
         ]
-        guard whileSwitching else {
-            return all + [
-                Shortcut(key: kVK_LeftArrow, modifiers: snapKeys.carbonModifiers, action: .snap(.left)),
-                Shortcut(key: kVK_RightArrow, modifiers: snapKeys.carbonModifiers, action: .snap(.right)),
-                Shortcut(key: kVK_UpArrow, modifiers: snapKeys.carbonModifiers, action: .fill),
-            ]
-        }
+        guard whileSwitching else { return all }
         let keys: [(key: Int, action: Action)] = [
             (kVK_LeftArrow, .switcher(.previousApp)), (kVK_RightArrow, .switcher(.nextApp)),
             (kVK_UpArrow, .switcher(.previousWindow)), (kVK_DownArrow, .switcher(.nextWindow)),
@@ -128,7 +79,7 @@ final class Shortcuts {
     /// Brings what's held into line with what should be, leaving alone the shortcuts that
     /// belong in both: one of them may be the very key being answered.
     private func register() {
-        let wanted = isRunning ? Self.shortcuts(whileSwitching: isSwitching, snapKeys: snapKeys) : []
+        let wanted = isRunning ? Self.shortcuts(whileSwitching: isSwitching) : []
         held.removeAll { !wanted.contains($0.shortcut) }
         for shortcut in wanted where !held.contains(where: { $0.shortcut == shortcut }) {
             // One that something else already holds is left to it.

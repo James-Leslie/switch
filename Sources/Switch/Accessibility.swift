@@ -1,8 +1,8 @@
 import AppKit
 import ApplicationServices
 
-/// The Accessibility permission. Switch needs it both to watch the keyboard and to see and
-/// move other apps' windows.
+/// The Accessibility permission. Switch needs it to see other apps' windows and to bring
+/// them forward.
 enum Accessibility {
     static var isTrusted: Bool { AXIsProcessTrusted() }
 
@@ -41,31 +41,12 @@ extension AXUIElement {
 
     func elements(_ attribute: String) -> [AXUIElement] { copy(attribute) as? [AXUIElement] ?? [] }
 
-    func canSet(_ attribute: String) -> Bool {
-        var isSettable: DarwinBoolean = false
-        return AXUIElementIsAttributeSettable(self, attribute as CFString, &isSettable) == .success && isSettable.boolValue
-    }
-
     func set(_ attribute: String, _ value: CFTypeRef) {
         AXUIElementSetAttributeValue(self, attribute as CFString, value)
     }
 
     func perform(_ action: String) {
         AXUIElementPerformAction(self, action as CFString)
-    }
-
-    /// The window's frame in Accessibility's coordinates: from the top-left of the main
-    /// display, y growing downward.
-    var frame: CGRect? {
-        guard let position = copy(kAXPositionAttribute), CFGetTypeID(position) == AXValueGetTypeID(),
-              let size = copy(kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID()
-        else { return nil }
-        var origin = CGPoint.zero
-        var extent = CGSize.zero
-        guard AXValueGetValue(position as! AXValue, .cgPoint, &origin),
-              AXValueGetValue(size as! AXValue, .cgSize, &extent)
-        else { return nil }
-        return CGRect(origin: origin, size: extent)
     }
 
     /// The window server's number for this window, which is what a picture of it is asked for
@@ -77,18 +58,6 @@ extension AXUIElement {
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow") else { return nil }
         var id: CGWindowID = 0
         return unsafeBitCast(symbol, to: GetWindow.self)(self, &id) == .success && id != 0 ? id : nil
-    }
-
-    /// Size, then position, then size again: shrinking first keeps a big window from being
-    /// clamped to the screen it's leaving, and the second size catches a window that
-    /// couldn't grow until it had moved.
-    func setFrame(_ frame: CGRect) {
-        var origin = frame.origin
-        var size = frame.size
-        guard let position = AXValueCreate(.cgPoint, &origin), let extent = AXValueCreate(.cgSize, &size) else { return }
-        set(kAXSizeAttribute, extent)
-        set(kAXPositionAttribute, position)
-        set(kAXSizeAttribute, extent)
     }
 }
 

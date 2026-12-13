@@ -19,7 +19,7 @@ enum ScreenRecording {
     }
 }
 
-/// Small pictures of windows, for the switcher's preview and the snap assist. They are taken
+/// Small pictures of windows, for the switcher's preview. They are taken
 /// as they're asked for, and kept only for as long as this is.
 final class Thumbnails {
     /// The pictures taken so far.

@@ -9,8 +9,6 @@ import UniformTypeIdentifiers
 enum Stage {
     static let size = CGSize(width: 900, height: 600)
     static let menuBarHeight: CGFloat = 24
-    /// The screen without its menu bar, which is what windows snap within.
-    static let usableArea = CGRect(x: 0, y: menuBarHeight, width: size.width, height: size.height - menuBarHeight)
 
     private static let scale: CGFloat = 2
     private static let outputSize = CGSize(width: 960, height: 640)

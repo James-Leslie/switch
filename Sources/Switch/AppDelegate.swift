@@ -2,20 +2,14 @@ import AppKit
 import ServiceManagement
 
 @main
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var switcher: Switcher!
     private var shortcuts: Shortcuts!
-    private var snapper: Snapper!
 
     private var statusLine: NSMenuItem!
     private var allowItem: NSMenuItem!
     private var allowPreviewsItem: NSMenuItem!
-    /// Snap Window Left, Right and Fill Screen, each with its `Shortcuts.Action` as its
-    /// represented object.
-    private var snapItems: [NSMenuItem] = []
-    /// The choices of snap shortcut, each with its `SnapKeys` as its represented object.
-    private var snapKeyItems: [NSMenuItem] = []
     private var loginItem: NSMenuItem!
 
     private var signalSources: [any DispatchSourceSignal] = []
@@ -39,9 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         }
 
         Accessibility.limitWaiting()
-        let recents = RecentApps()
-        switcher = Switcher(recents: recents)
-        snapper = Snapper(recents: recents)
+        switcher = Switcher(recents: RecentApps())
         shortcuts = Shortcuts { [weak self] action in self?.perform(action) }
         switcher.onOpenChange = { [weak self] isOpen in self?.shortcuts.isSwitching = isOpen }
 
@@ -74,17 +66,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
 
     private func perform(_ action: Shortcuts.Action) {
         switch action {
-        case .switcher(let command):
-            snapper.dismissAssist()
-            switcher.handle(command)
-        case .snap(let side): snapper.snap(side)
-        case .fill: snapper.fill()
+        case .switcher(let command): switcher.handle(command)
         case .nothing: break
         }
     }
 
     /// Holds the shortcuts while Switch has the Accessibility permission, which it needs to
-    /// see and move windows. Without it they'd do nothing, so macOS's own ⌘-Tab stays.
+    /// see windows and bring them forward. Without it they'd do nothing, so macOS's own ⌘-Tab stays.
     private func checkPermission() {
         if Accessibility.isTrusted {
             shortcuts.start()
@@ -131,29 +119,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         menu.addItem(allowPreviewsItem)
 
         menu.addItem(.separator())
-        for (action, title, symbol, key) in [
-            (Shortcuts.Action.snap(.left), "Snap Window Left", "rectangle.lefthalf.filled", NSLeftArrowFunctionKey),
-            (.snap(.right), "Snap Window Right", "rectangle.righthalf.filled", NSRightArrowFunctionKey),
-            (.fill, "Fill Screen", "rectangle.fill", NSUpArrowFunctionKey),
-        ] {
-            let snap = item(title, symbol: symbol, action: #selector(snapFromMenu(_:)))
-            snap.keyEquivalent = String(Character(UnicodeScalar(key)!))
-            snap.representedObject = action
-            snapItems.append(snap)
-            menu.addItem(snap)
-        }
-        let keys = item("Snap Shortcuts", symbol: "keyboard", action: nil)
-        let keysMenu = NSMenu()
-        for option in SnapKeys.allCases {
-            let choice = item(option.title, symbol: nil, action: #selector(chooseSnapKeys(_:)))
-            choice.representedObject = option
-            snapKeyItems.append(choice)
-            keysMenu.addItem(choice)
-        }
-        keys.submenu = keysMenu
-        menu.addItem(keys)
-
-        menu.addItem(.separator())
         loginItem = item("Start at Login", symbol: nil, action: #selector(toggleStartAtLogin))
         menu.addItem(loginItem)
         let quit = item("Quit Switch", symbol: nil, action: #selector(quit))
@@ -168,18 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         allowItem.isHidden = isOn
         // One thing to allow at a time.
         allowPreviewsItem.isHidden = !isOn || ScreenRecording.isAllowed
-        for item in snapItems {
-            item.keyEquivalentModifierMask = shortcuts.snapKeys.menuModifierMask
-        }
-        for item in snapKeyItems {
-            item.state = item.representedObject as? SnapKeys == shortcuts.snapKeys ? .on : .off
-        }
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-    }
-
-    /// Snapping moves another app's window, which takes the permission.
-    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        menuItem.action == #selector(snapFromMenu(_:)) ? shortcuts.isRunning : true
     }
 
     private func item(_ title: String, symbol: String?, action: Selector?) -> NSMenuItem {
@@ -201,18 +155,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
     @objc private func allowWindowPreviews() {
         ScreenRecording.request()
         ScreenRecording.openSettings()
-    }
-
-    /// The menu bar icon's menu doesn't take focus from the app in front, so its window is
-    /// still the focused one.
-    @objc private func snapFromMenu(_ sender: NSMenuItem) {
-        guard let action = sender.representedObject as? Shortcuts.Action else { return }
-        perform(action)
-    }
-
-    @objc private func chooseSnapKeys(_ sender: NSMenuItem) {
-        guard let keys = sender.representedObject as? SnapKeys else { return }
-        shortcuts.snapKeys = keys
     }
 
     // MARK: Login and quitting

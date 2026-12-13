@@ -1,6 +1,6 @@
 #!/bin/bash
-# Regenerates the README's two animations, docs/switching.gif and docs/snapping.gif, from the
-# app's own code. They are drawn off screen: nothing appears on the real one.
+# Regenerates the README's animation, docs/switching.gif, from the app's own code. It is
+# drawn off screen: nothing appears on the real one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
