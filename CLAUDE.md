@@ -9,9 +9,9 @@ simple, elegant and beautiful.
   Letting go of ⌘ goes to the window, as do Return and a click; Esc cancels. Q quits the
   selected app, or closes the window being previewed. A quick ⌘Tab switches without the
   panel appearing.
-- **Snap:** ⌘← and ⌘→ put the front window in half of its screen, the way Windows does:
-  the other way puts it back, the same way again moves it to the next display. ⌘↑ makes
-  it fill its screen, and again puts it back. ⌃⌥ can be chosen in place of ⌘, in the menu.
+- **Snap:** ⌃⌥← and ⌃⌥→ put the front window in half of its screen, the way Windows does:
+  the other way puts it back, the same way again moves it to the next display. ⌃⌥↑ makes
+  it fill its screen, and again puts it back. ⌘ can be chosen in place of ⌃⌥, in the menu.
 - **Snap assist:** a window going into a half leaves the other half to offer: the rest of
   the windows are shown there as cards, to choose with the arrows and Return or a click.
   Esc, any other key or a click elsewhere turns it down. Nothing is offered if a window
@@ -106,6 +106,9 @@ Settings are stored in the `com.jamesleslie.Switch` defaults.
   snapped, so it still counts after being nudged, or if its app rounds its size to whole
   lines. Only the frame from before snapping is kept, to go back to, and it is the same
   one however the window moves between halves and filling.
+- **The snap keys are ⌃⌥ with the arrows**, as other Mac window tools have them. ⌘ with
+  the arrows is how Windows has it, but takes the keys that move through text away from
+  every app, so it is the choice and not the default.
 - **Displays take turns in a ring**, left to right and then top to bottom, so snapping
   again always moves on to another display, even when they are one above the other, and
   from the last comes round to the first.

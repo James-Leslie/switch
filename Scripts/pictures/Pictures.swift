@@ -93,8 +93,8 @@ import AppKit
         return frames
     }
 
-    /// ⌘← puts Trip notes in the left half, and Inbox is offered the right: Return takes it.
-    /// ⌘← brings Inbox back out, then ⌘↑ fills the screen with it and ⌘↑ again puts it back.
+    /// ⌃⌥← puts Trip notes in the left half, and Inbox is offered the right: Return takes it.
+    /// ⌃⌥← brings Inbox back out, then ⌃⌥↑ fills the screen with it and ⌃⌥↑ again puts it back.
     static func snapping() -> [Stage.Frame] {
         // Back to front.
         var windows = [
@@ -106,8 +106,11 @@ import AppKit
         var savedFrames: [String: CGRect] = [:]
         var frames: [Stage.Frame] = [(Stage.picture(windows: windows), 1.0)]
 
-        func holdCommand() {
-            frames.append((Stage.picture(windows: windows, keys: [("⌘", true)]), 0.3))
+        func holdModifiers() {
+            frames.append((Stage.picture(windows: windows, keys: [("⌃", true), ("⌥", true)]), 0.3))
+        }
+        func snapKeys(_ arrow: String) -> (Bool) -> [Stage.Key] {
+            { isPressed in [("⌃", false), ("⌥", false), (arrow, isPressed)] }
         }
         /// Moves the front window as `move` says, with `keys` showing a key going down as it
         /// sets off. Real windows jump; here they glide for a moment, so the eye can follow.
@@ -127,10 +130,10 @@ import AppKit
             }
         }
 
-        // ⌘←: Trip notes goes to the left half, which leaves the right half to offer.
-        holdCommand()
+        // ⌃⌥←: Trip notes goes to the left half, which leaves the right half to offer.
+        holdModifiers()
         let left = Snapping.move(.left, frame: front.frame, screens: screens, savedFrame: nil)!
-        play(left) { [("⌘", false), ("←", $0)] }
+        play(left, keys: snapKeys("←"))
         frames[frames.count - 1].seconds = 0.4
 
         // The snap assist, in that space, offering the one other window.
@@ -154,14 +157,14 @@ import AppKit
         windows.append(windows.remove(at: 0))
         play(Snapping.place(frame: front.frame, in: space, screens: screens, savedFrame: nil)) { [("return", $0)] }
 
-        // ⌘← brings Inbox back out. ⌘↑ fills the screen with it, and ⌘↑ again puts it back.
+        // ⌃⌥← brings Inbox back out. ⌃⌥↑ fills the screen with it, and ⌃⌥↑ again puts it back.
         for arrow in ["←", "↑", "↑"] {
-            holdCommand()
+            holdModifiers()
             let saved = savedFrames[front.title]
             let move = arrow == "←"
                 ? Snapping.move(.left, frame: front.frame, screens: screens, savedFrame: saved)
                 : Snapping.fill(frame: front.frame, screens: screens, savedFrame: saved)
-            play(move!) { [("⌘", false), (arrow, $0)] }
+            play(move!, keys: snapKeys(arrow))
         }
         frames[frames.count - 1].seconds = 2.0
         return frames

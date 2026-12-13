@@ -1,10 +1,11 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Which keys snap windows. ⌘ with ←, → and ↑ unless changed, but in text those also move to
-/// the ends of a line and the top of a document, so ⌃⌥ with the same arrows is offered instead.
+/// Which keys snap windows. ⌃⌥ with ←, → and ↑ unless changed, which nothing else wants. ⌘
+/// with the same arrows is nearer to how Windows has it, and is offered instead, but in text
+/// those move to the ends of a line and the top of a document.
 enum SnapKeys: String, CaseIterable {
-    case command, controlOption
+    case controlOption, command
 
     /// As Carbon's hotkeys want them.
     var carbonModifiers: Int {
@@ -29,8 +30,8 @@ enum SnapKeys: String, CaseIterable {
     }
 
     static var current: SnapKeys {
-        get { UserDefaults.standard.string(forKey: "SnapKeys").flatMap(SnapKeys.init(rawValue:)) ?? .command }
-        set { UserDefaults.standard.set(newValue == .command ? nil : newValue.rawValue, forKey: "SnapKeys") }
+        get { UserDefaults.standard.string(forKey: "SnapKeys").flatMap(SnapKeys.init(rawValue:)) ?? .controlOption }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "SnapKeys") }
     }
 }
 

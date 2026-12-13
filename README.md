@@ -21,9 +21,9 @@ just that window.
 
 ## Snap
 
-<img src="docs/snapping.gif" width="640" alt="Animation: Command and the left arrow snap a window to the left half of the screen. A picture of the other window appears in the right half, and Return snaps it there, side by side with the first. Command and the left arrow then put that window back where it was. Command and the up arrow make it fill the screen, and the same keys put it back.">
+<img src="docs/snapping.gif" width="640" alt="Animation: Control, Option and the left arrow snap a window to the left half of the screen. A picture of the other window appears in the right half, and Return snaps it there, side by side with the first. Control, Option and the left arrow then put that window back where it was. Control, Option and the up arrow make it fill the screen, and the same keys put it back.">
 
-**⌘←** snaps the front window to the left half of its screen, and **⌘→** to the right.
+**⌃⌥←** snaps the front window to the left half of its screen, and **⌃⌥→** to the right.
 Snap it back the other way and it returns to where it was. Snap it the same way again and
 it moves on to the next display.
 
@@ -31,10 +31,10 @@ With one half taken, Switch offers your other windows for the half beside it. Ch
 with the arrows and **Return**, or a click, and it fills the space. **Esc**, or just
 carrying on, leaves it empty. Nothing is offered when a window is already snapped there.
 
-**⌘↑** makes the window fill its screen, and **⌘↑** again puts it back.
+**⌃⌥↑** makes the window fill its screen, and **⌃⌥↑** again puts it back.
 
-These keys also move through text. To keep them for that, choose **⌃⌥←, ⌃⌥→ and ⌃⌥↑**
-under **Snap Shortcuts** in Switch's menu.
+For the feel of Windows, choose **⌘←, ⌘→ and ⌘↑** under **Snap Shortcuts** in Switch's
+menu. Those keys then stop moving through text, which is why they aren't the default.
 
 ## Install
 
