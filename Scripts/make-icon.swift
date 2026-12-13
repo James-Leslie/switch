@@ -35,22 +35,25 @@ func render(pixels: Int) -> Data {
         .draw(in: CGRect(x: body.minX, y: body.maxY - 260, width: body.width, height: 260), angle: -90)
     context.restoreGState()
 
-    // Left: a window snapped to the left half.
-    let left = CGRect(x: 232, y: 262, width: 262, height: 500)
-    NSColor.white.withAlphaComponent(0.92).setFill()
-    NSBezierPath(roundedRect: left, xRadius: 40, yRadius: 40).fill()
+    // The switcher's row, as three cards: the one in the middle chosen, the ones either side
+    // waiting their turn.
+    let chosen = CGRect(x: 380, y: 269, width: 264, height: 396)
+    for x in [chosen.minX - 33 - 132, chosen.maxX + 33] {
+        let beside = CGRect(x: x, y: chosen.midY - 132, width: 132, height: 264)
+        NSColor.white.withAlphaComponent(0.62).setFill()
+        NSBezierPath(roundedRect: beside, xRadius: 34, yRadius: 34).fill()
+    }
 
-    // Right: a stack of windows, the front one blue, the ones behind peeking out above it.
-    let front = CGRect(x: 530, y: 262, width: 262, height: 410)
+    // The chosen app's other windows, peeking out above it as they do in the switcher.
     for (step, alpha) in [(2, 0.28), (1, 0.5)] {
-        let behind = front.insetBy(dx: CGFloat(step) * 22, dy: 0).offsetBy(dx: 0, dy: CGFloat(step) * 45)
+        let behind = chosen.insetBy(dx: CGFloat(step) * 22, dy: 0).offsetBy(dx: 0, dy: CGFloat(step) * 45)
         NSColor.white.withAlphaComponent(alpha).setFill()
-        NSBezierPath(roundedRect: behind, xRadius: 36, yRadius: 36).fill()
+        NSBezierPath(roundedRect: behind, xRadius: 40, yRadius: 40).fill()
     }
     NSGradient(colors: [
         NSColor(srgbRed: 0.33, green: 0.62, blue: 1.0, alpha: 1),
         NSColor(srgbRed: 0.10, green: 0.42, blue: 0.96, alpha: 1),
-    ])!.draw(in: NSBezierPath(roundedRect: front, xRadius: 40, yRadius: 40), angle: -90)
+    ])!.draw(in: NSBezierPath(roundedRect: chosen, xRadius: 44, yRadius: 44), angle: -90)
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
