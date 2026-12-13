@@ -53,7 +53,7 @@ enum Snapping {
     /// - In the other half, it goes back to `savedFrame`, the frame it had before it was
     ///   snapped (or, with none, to this half).
     /// - Already in that half, it moves on to the far half of the next screen that way, if
-    ///   there is one.
+    ///   there is another screen.
     /// - Filling its screen, it goes to that half, and `savedFrame` is still kept.
     ///
     /// `screens` are the screens' usable areas, without the menu bar and Dock.
@@ -121,16 +121,14 @@ enum Snapping {
         } ?? 0
     }
 
-    /// The nearest screen beside `index` towards `side` that it shares some height with.
+    /// The screen a window moves on to from `index` towards `side`, or nil if there is only
+    /// the one. The screens are taken from left to right, and from the top down where they
+    /// start level, and go round at the ends: so there is always a next one, however they
+    /// are arranged, one above another included.
     static func neighbour(of index: Int, toThe side: SnapSide, in screens: [CGRect]) -> Int? {
-        let area = screens[index]
-        return screens.indices
-            .filter { other in
-                let screen = screens[other]
-                let isBeside = side == .left ? screen.midX < area.minX : screen.midX > area.maxX
-                return other != index && isBeside && screen.minY < area.maxY && screen.maxY > area.minY
-            }
-            .min { abs(screens[$0].midX - area.midX) < abs(screens[$1].midX - area.midX) }
+        let order = screens.indices.sorted { (screens[$0].minX, screens[$0].minY) < (screens[$1].minX, screens[$1].minY) }
+        guard order.count > 1, let place = order.firstIndex(of: index) else { return nil }
+        return order[(place + (side == .left ? -1 : 1) + order.count) % order.count]
     }
 
     /// `size`, no bigger than `area`, in the middle of it.

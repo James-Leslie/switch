@@ -171,9 +171,39 @@ import Testing
         #expect(move?.savedFrame == floating)
     }
 
-    @Test func snappingAgainWithNoDisplayThatWayStays() {
+    @Test func snappingAgainWithOneDisplayStays() {
         #expect(move(.left, from: Snapping.half(.left, of: laptop), on: [laptop]) == nil)
-        #expect(move(.right, from: Snapping.half(.right, of: laptop), on: [laptop, external]) == nil)
+        #expect(move(.right, from: Snapping.half(.right, of: laptop), on: [laptop]) == nil)
+    }
+
+    /// The external display is to the laptop's left; going right from the laptop comes
+    /// round to it.
+    @Test func snappingAgainPastTheLastDisplayGoesRoundToTheFirst() {
+        let move = move(.right, from: Snapping.half(.right, of: laptop), on: [laptop, external])
+        #expect(move?.frame == Snapping.half(.left, of: external))
+    }
+
+    /// Displays one above the other have no left or right between them, and still take turns.
+    @Test func snappingAgainMovesBetweenDisplaysStackedOneAboveTheOther() {
+        let above = CGRect(x: 0, y: 30, width: 5120, height: 1410)
+        let below = CGRect(x: 0, y: 1472, width: 1512, height: 950)
+        for side in [SnapSide.left, .right] {
+            let down = move(side, from: Snapping.half(side, of: above), on: [above, below])
+            #expect(down?.frame == Snapping.half(side.opposite, of: below))
+            let up = move(side, from: Snapping.half(side, of: below), on: [above, below])
+            #expect(up?.frame == Snapping.half(side.opposite, of: above))
+        }
+    }
+
+    @Test func displaysAreTakenFromLeftToRight() {
+        let left = CGRect(x: -1000, y: 0, width: 1000, height: 800)
+        let middle = CGRect(x: 0, y: 0, width: 1000, height: 800)
+        let right = CGRect(x: 1000, y: 0, width: 1000, height: 800)
+        let screens = [middle, right, left]
+        #expect(Snapping.neighbour(of: 0, toThe: .left, in: screens) == 2)
+        #expect(Snapping.neighbour(of: 0, toThe: .right, in: screens) == 1)
+        #expect(Snapping.neighbour(of: 1, toThe: .right, in: screens) == 2)
+        #expect(Snapping.neighbour(of: 2, toThe: .left, in: screens) == 1)
     }
 
     @Test func aWindowRestoredOnAnotherDisplayKeepsItsSizeThere() {

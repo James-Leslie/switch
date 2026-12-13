@@ -106,6 +106,9 @@ Settings are stored in the `com.jamesleslie.Switch` defaults.
   snapped, so it still counts after being nudged, or if its app rounds its size to whole
   lines. Only the frame from before snapping is kept, to go back to, and it is the same
   one however the window moves between halves and filling.
+- **Displays take turns in a ring**, left to right and then top to bottom, so snapping
+  again always moves on to another display, even when they are one above the other, and
+  from the last comes round to the first.
 - **Full-screen and fixed-size windows don't snap.**
 - **The snap assist takes the keyboard itself**, as a panel that can be typed into without
   Switch coming forward, and closes the moment it loses it. So it needs no shortcuts of
