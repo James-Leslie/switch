@@ -35,6 +35,11 @@ one was allowed and Switch asks again.
 To try a build without granting it anything, run `build/Switch.app/Contents/MacOS/Switch`
 from a terminal that has the Accessibility permission, which it inherits.
 
+## Git
+
+Commit straight to `main` and push it. No branches and no pull requests, which are turned
+off for the repository on GitHub.
+
 ## Code
 
 - `AppDelegate` – the menu bar menu, the permission check, quitting cleanly
