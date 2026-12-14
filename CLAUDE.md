@@ -5,10 +5,11 @@ and beautiful. It leaves moving and tiling windows to macOS.
 
 - **Switch:** ⌘Tab shows the apps, most recent first, much as macOS does. An app with
   several windows is drawn as a stack of its icon. Tab/⇧Tab and ←/→ move between apps;
-  ↑/↓ go round the selected app's windows, with a small preview of each under the row.
-  Letting go of ⌘ goes to the window, as do Return and a click; Esc cancels. Q quits the
-  selected app, or closes the window being previewed. A quick ⌘Tab switches without the
-  panel appearing.
+  ↑/↓ go round the selected app's windows, bringing each to the front as it is reached,
+  with a small preview of it under the row. Letting go of ⌘ goes to the window, as do
+  Return and a click; Esc cancels, and goes back to the window that was in front. Q quits
+  the selected app, or closes the window being previewed. A quick ⌘Tab switches without
+  the panel appearing.
 - **Presence:** menu bar only, starts at login. Needs the Accessibility permission. Screen
   Recording is optional: it puts pictures of windows in the preview.
 
@@ -67,6 +68,11 @@ Settings are stored in the `com.jamesleslie.Switch` defaults.
   Switch takes from other apps. Inside it, ⌘Q and ⌘H are taken too, so
   that they can't quit or hide the app in front: ⌘Q is for what's selected, and ⌘H does
   nothing.
+- **↑/↓ bring the window forward there and then**, as ⌘` does, with the switcher still
+  open. Esc goes back to the window that was in front, though the others stay in the order
+  they were left in. A minimised window stays in the Dock until it is chosen. An app only
+  looked at on the way doesn't count as used: `RecentApps` is paused until the switcher
+  closes.
 - **⌘Q only asks.** The app may stop to ask about unsaved changes, so it leaves the row
   when it has really quit, which `RecentApps` reports, and a closed window leaves when it
   is gone from its app's windows, which are looked at again for up to a second. Finder is

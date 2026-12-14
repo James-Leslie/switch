@@ -10,6 +10,10 @@ final class RecentApps: NSObject {
     /// Called when an app quits.
     var onQuit: (NSRunningApplication) -> Void = { _ in }
 
+    /// While true, an app coming forward doesn't count as used. The switcher brings windows
+    /// forward to show them, and only the one settled on has been used.
+    var isPaused = false
+
     /// Process IDs, most recently active first. Apps never seen active go after these.
     private var order: [pid_t] = []
 
@@ -54,13 +58,20 @@ final class RecentApps: NSObject {
             .map(\.element)
     }
 
+    /// Counts `app` as the one used last.
+    func use(_ app: NSRunningApplication) {
+        bringToFront(app.processIdentifier)
+    }
+
     private func bringToFront(_ pid: pid_t) {
         order.removeAll { $0 == pid }
         order.insert(pid, at: 0)
     }
 
     @objc private func didActivate(_ notification: Notification) {
-        guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+        guard !isPaused,
+              let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+        else { return }
         bringToFront(app.processIdentifier)
     }
 

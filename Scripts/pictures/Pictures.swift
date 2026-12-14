@@ -17,7 +17,8 @@ import AppKit
         Stage.writeGIF(switching(), to: folder.appendingPathComponent("switching.gif"))
     }
 
-    /// ⌘Tab to Mail, Tab on to Browser, ↓ twice to its third window, and let go.
+    /// ⌘Tab to Mail, Tab on to Browser, ↓ twice to its third window, each coming to the front
+    /// as it is reached, and let go.
     static func switching() -> [Stage.Frame] {
         // Back to front. Browser's three windows are the ones to choose between.
         var windows = [
@@ -79,14 +80,15 @@ import AppKit
         press("tab", thenRestFor: 0.5)
         selection.moveApp(by: 1)
         press("tab", thenRestFor: 0.8)
-        selection.moveWindow(by: 1)
-        press("↓", thenRestFor: 0.4)
-        selection.moveWindow(by: 1)
-        press("↓", thenRestFor: 0.9)
+        // ↓ brings each window to the front as it is reached.
+        for rest in [0.7, 1.1] {
+            selection.moveWindow(by: 1)
+            let reached = apps[selection.app].windows[selection.window]
+            windows.append(windows.remove(at: windows.firstIndex { $0.title == reached }!))
+            press("↓", thenRestFor: rest)
+        }
 
-        // Letting go of ⌘ brings the chosen window to the front.
-        let chosen = apps[selection.app].windows[selection.window]
-        windows.append(windows.remove(at: windows.firstIndex { $0.title == chosen }!))
+        // Letting go of ⌘ stays with the window in front.
         frames.append((Stage.picture(windows: windows), 2.4))
         return frames
     }

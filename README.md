@@ -6,14 +6,15 @@
 
 ## Switch
 
-<img src="docs/switching.gif" width="640" alt="Animation: holding Command and pressing Tab brings up a row of app icons. Tab moves to an app with three windows, drawn as a stack of three icons. The down arrow goes through its windows, each shown in a small preview under the icon, and letting go of Command brings the one showing to the front.">
+<img src="docs/switching.gif" width="640" alt="Animation: holding Command and pressing Tab brings up a row of app icons. Tab moves to an app with three windows, drawn as a stack of three icons. The down arrow goes through its windows, bringing each to the front with a small preview of it under the icon, and letting go of Command stays with the one in front.">
 
 Hold **⌘** and press **Tab**, as always. An app with several windows is a stack of icons:
-**↓** and **↑** go through its windows, showing each in a small preview. Let go of **⌘**
-to go to the one showing.
+**↓** and **↑** go through its windows, bringing each to the front as you go. Let go of
+**⌘** to stay with the one in front.
 
-**Tab** and **⇧Tab**, or **←** and **→**, move between apps, and **Esc** cancels. A quick
-⌘Tab still flips straight back to the app you were in.
+**Tab** and **⇧Tab**, or **←** and **→**, move between apps. **Esc** cancels, and goes back
+to the window you started from. A quick ⌘Tab still flips straight back to the app you were
+in.
 
 **Q** quits the selected app. With one of its windows showing in the preview, it closes
 just that window.

@@ -63,8 +63,8 @@ struct SwitcherSelection: Equatable {
     }
 }
 
-/// ⌘-Tab, with windows. Takes the keyboard's commands, shows the panel, and brings the
-/// chosen window forward.
+/// ⌘-Tab, with windows. Takes the keyboard's commands, shows the panel, and brings windows
+/// forward: each as ↑ and ↓ reach it, and the app chosen when the switcher closes.
 final class Switcher {
     enum Command {
         case nextApp, previousApp, nextWindow, previousWindow, commit, cancel
@@ -89,6 +89,10 @@ final class Switcher {
     private var pendingPanel: Task<Void, Never>?
     /// Pictures of windows for the preview, from the first time one is wanted.
     private var thumbnails: Thumbnails?
+    /// What was in front before ↑ or ↓ first brought a window forward, for Esc to go back to.
+    private var origin: (app: NSRunningApplication, window: AppWindow?)?
+    /// Hidden apps that were shown to bring a window of theirs forward, for Esc to hide again.
+    private var revealed: [NSRunningApplication] = []
 
     init(recents: RecentApps) {
         self.recents = recents
@@ -110,6 +114,7 @@ final class Switcher {
             // Reaching for a window means choosing with care: no need to wait.
             showPanel()
             selection?.moveWindow(by: command == .nextWindow ? 1 : -1)
+            bringSelectedWindowForward()
         case .quit:
             // The panel shows at once here too, so that it's plain what is going.
             showPanel()
@@ -119,7 +124,12 @@ final class Switcher {
             commit()
             return
         case .cancel:
+            let origin = origin
+            let revealed = revealed
             close()
+            // Back to how things were, if looking through windows has changed them.
+            revealed.forEach { $0.hide() }
+            if let origin { AppWindow.focus(origin.window, of: origin.app) }
             return
         }
         if let selection { panel?.update(selection) }
@@ -196,6 +206,26 @@ final class Switcher {
             picture: window.id.flatMap { thumbnails.images[$0] }, icon: apps[selection.app].displayIcon))
     }
 
+    /// Brings the selected window to the front while the switcher stays open, as ⌘` would, so
+    /// that going round an app's windows shows each one for real.
+    private func bringSelectedWindowForward() {
+        guard let selection, selection.isChoosingWindow, let appWindows = windows?[selection.app],
+              appWindows.indices.contains(selection.window)
+        else { return }
+        let window = appWindows[selection.window]
+        // Not out of the Dock and back for every one passed: that waits until it is chosen.
+        guard !window.isMinimized else { return }
+
+        if origin == nil, let front = NSWorkspace.shared.frontmostApplication {
+            origin = (front, AppWindow.focused(of: front))
+            // The apps these windows belong to are only being looked at.
+            recents.isPaused = true
+        }
+        let app = apps[selection.app]
+        if app.isHidden, !revealed.contains(app) { revealed.append(app) }
+        AppWindow.focus(window, of: app)
+    }
+
     /// Closes the window being previewed, or with none, quits the selected app. Either may
     /// stop to ask about unsaved changes, so the row only changes once something has gone.
     private func quit() {
@@ -217,11 +247,15 @@ final class Switcher {
                 try? await Task.sleep(for: .milliseconds(50))
                 guard let self, self.windows != nil, let index = self.apps.firstIndex(of: app) else { return }
                 let remaining = AppWindow.all(of: app)
-                guard !remaining.contains(where: { CFEqual($0.element, window.element) }) else { continue }
-                self.windows?[index] = remaining
+                guard !remaining.contains(where: { $0.isSame(as: window) }) else { continue }
+                // In the order they were in here: the app lists them front to back, which
+                // bringing them forward has changed.
+                let earlier = self.windows?[index] ?? []
+                self.windows?[index] = Self.keepingOrder(of: earlier, in: remaining) { $0.isSame(as: $1) }
                 self.selection?.setWindowCount(remaining.count, ofApp: index)
                 self.showRow()
                 self.showPreview()
+                self.bringSelectedWindowForward()
                 return
             }
         }
@@ -247,8 +281,17 @@ final class Switcher {
         // After a quick ⌘Tab the panel never appeared, and this app's windows are all it takes.
         let appWindows = windows?[selection.app] ?? AppWindow.all(of: app)
         let window = appWindows.indices.contains(selection.window) ? appWindows[selection.window] : nil
+        let wasBroughtForward = origin != nil
         close()
+        // Said outright: an app already brought forward to be looked at isn't reported again.
+        if wasBroughtForward { recents.use(app) }
         AppWindow.focus(window, of: app)
+    }
+
+    /// `fresh` in the order its members have in `earlier`, with any that are new after them.
+    static func keepingOrder<T>(of earlier: [T], in fresh: [T], same: (T, T) -> Bool) -> [T] {
+        let kept = earlier.compactMap { old in fresh.first { same($0, old) } }
+        return kept + fresh.filter { new in !earlier.contains { same($0, new) } }
     }
 
     private func close() {
@@ -260,6 +303,9 @@ final class Switcher {
         apps = []
         windows = nil
         thumbnails = nil
+        origin = nil
+        revealed = []
+        recents.isPaused = false
         onOpenChange(false)
     }
 }

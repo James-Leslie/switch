@@ -122,6 +122,16 @@ import Testing
     }
 }
 
+@Suite struct WindowOrderTests {
+    @Test func windowsKeepTheirPlacesWhenTheAppReordersThem() {
+        // Bringing windows forward changes the order an app lists them in. After one closes,
+        // the rest stay where the switcher had them, and a new one goes last.
+        #expect(Switcher.keepingOrder(of: [1, 2, 3, 4], in: [4, 1, 5, 3], same: ==) == [1, 3, 4, 5])
+        #expect(Switcher.keepingOrder(of: [], in: [2, 1], same: ==) == [2, 1])
+        #expect(Switcher.keepingOrder(of: [1, 2], in: [], same: ==).isEmpty)
+    }
+}
+
 @Suite struct RecentAppsTests {
     @Test func ordersByMostRecentThenLaunchOrder() {
         #expect(RecentApps.sorted([10, 20, 30, 40], by: [30, 10]) == [30, 10, 20, 40])

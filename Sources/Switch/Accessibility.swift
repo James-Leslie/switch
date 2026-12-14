@@ -76,12 +76,22 @@ struct AppWindow {
         AXUIElementCreateApplication(app.processIdentifier).elements(kAXWindowsAttribute).compactMap { window in
             let subrole = window.string(kAXSubroleAttribute)
             guard subrole == kAXStandardWindowSubrole || subrole == kAXDialogSubrole else { return nil }
-            return AppWindow(
-                element: window,
-                title: window.string(kAXTitleAttribute) ?? "",
-                isMinimized: window.bool(kAXMinimizedAttribute) ?? false)
+            return AppWindow(window)
         }
     }
+
+    /// The window of `app` that has the keyboard, if any does.
+    static func focused(of app: NSRunningApplication) -> AppWindow? {
+        AXUIElementCreateApplication(app.processIdentifier).element(kAXFocusedWindowAttribute).map(AppWindow.init)
+    }
+
+    private init(_ window: AXUIElement) {
+        element = window
+        title = window.string(kAXTitleAttribute) ?? ""
+        isMinimized = window.bool(kAXMinimizedAttribute) ?? false
+    }
+
+    func isSame(as other: AppWindow) -> Bool { CFEqual(element, other.element) }
 
     /// Presses the window's close button, as a click would. The app may ask about unsaved
     /// changes rather than close it.
