@@ -34,6 +34,11 @@ struct SwitcherSelection: Equatable {
         isChoosingWindow = false
     }
 
+    /// Finder is the one app that macOS's own switcher won't quit.
+    private static func canQuit(_ app: NSRunningApplication) -> Bool {
+        app.bundleIdentifier != "com.apple.finder"
+    }
+
     /// Takes an app that has quit out of the row. The selection stays with the app it was on,
     /// or if that is the one that quit, moves to the app that takes its place.
     mutating func removeApp(at index: Int) {
@@ -174,7 +179,8 @@ final class Switcher {
     private func showRow() {
         guard let selection, let windows else { return }
         let items = zip(apps, windows).map { app, windows in
-            SwitcherView.Item(name: app.localizedName ?? "", icon: app.displayIcon, windowCount: windows.count)
+            SwitcherView.Item(name: app.localizedName ?? "", icon: app.displayIcon, windowCount: windows.count,
+                              canQuit: Self.canQuit(app))
         }
         panel?.present(items, selection: selection)
     }
@@ -234,8 +240,7 @@ final class Switcher {
         guard selection.isChoosingWindow, let appWindows = windows?[selection.app],
               appWindows.indices.contains(selection.window)
         else {
-            // Finder is the one app that macOS's own switcher won't quit.
-            if app.bundleIdentifier != "com.apple.finder" { app.terminate() }
+            if Self.canQuit(app) { app.terminate() }
             return
         }
         let window = appWindows[selection.window]
@@ -259,6 +264,11 @@ final class Switcher {
                 return
             }
         }
+    }
+
+    /// Finder is the one app that macOS's own switcher won't quit.
+    private static func canQuit(_ app: NSRunningApplication) -> Bool {
+        app.bundleIdentifier != "com.apple.finder"
     }
 
     /// Takes an app that has quit out of the row, if the switcher is open.

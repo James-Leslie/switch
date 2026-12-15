@@ -19,6 +19,9 @@ in.
 **Q** quits the selected app. With one of its windows showing in the preview, it closes
 just that window.
 
+A quiet line along the bottom of the switcher shows these keys as they apply to the app
+selected.
+
 ## Install
 
 Needs macOS 26 or later and the Command Line Tools (`xcode-select --install`).

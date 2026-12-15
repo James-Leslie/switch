@@ -61,19 +61,46 @@ final class SwitcherPanel {
     }
 }
 
-/// The row of apps, with the selected one's name under it. An app with several windows is
-/// drawn as a stack of its icon.
+/// The row of apps, with the selected one's name under it, and along the bottom a quiet
+/// line of the keys that do something with it. An app with several windows is drawn as a
+/// stack of its icon.
 final class SwitcherView: NSView {
     struct Item {
         let name: String
         let icon: NSImage
         let windowCount: Int
+        /// Whether Q quits it. Finder is never quit.
+        var canQuit = true
+    }
+
+    /// Keys, and what pressing them does.
+    struct Hint: Equatable {
+        let keys: [String]
+        let action: String
+    }
+
+    /// The keys worth knowing about with an app selected: ↑/↓ if it has windows to go round,
+    /// and what Q will do.
+    static func hints(windowCount: Int, canQuit: Bool, isChoosingWindow: Bool) -> [Hint] {
+        var hints: [Hint] = []
+        if windowCount > 1 { hints.append(Hint(keys: ["↑", "↓"], action: "Windows")) }
+        if isChoosingWindow {
+            hints.append(Hint(keys: ["Q"], action: "Close Window"))
+        } else if canQuit {
+            hints.append(Hint(keys: ["Q"], action: "Quit"))
+        }
+        return hints
     }
 
     private static let padding: CGFloat = 20
     private static let largestTile: CGFloat = 100
     private static let smallestTile: CGFloat = 48
     private static let nameHeight: CGFloat = 20
+    private static let hintHeight: CGFloat = 18
+    private static let hintFont = NSFont.systemFont(ofSize: 11)
+    private static let keyFont = NSFont.systemFont(ofSize: 10, weight: .medium)
+    /// The panel is never too narrow for the longest line of hints.
+    private static let narrowest = width(of: hints(windowCount: 2, canQuit: true, isChoosingWindow: true)) + 2 * padding
     /// The most icons in a stack, however many windows the app has.
     private static let deepestStack = 3
 
@@ -84,6 +111,9 @@ final class SwitcherView: NSView {
 
     private var items: [Item] = []
     private var tile = largestTile
+    /// Where the row of tiles starts: in from the edge by more than the padding when there
+    /// are too few apps to be as wide as the hints.
+    private var rowLeft = padding
 
     override var isFlipped: Bool { true }
 
@@ -98,7 +128,10 @@ final class SwitcherView: NSView {
         let fit = ((maxWidth - 2 * padding) / CGFloat(max(items.count, 1))).rounded(.down)
         tile = min(Self.largestTile, max(Self.smallestTile, fit))
         self.selection = selection
-        return CGSize(width: tile * CGFloat(items.count) + 2 * padding, height: padding + tile + Self.nameHeight + 14)
+        let row = tile * CGFloat(items.count)
+        let width = max(row + 2 * padding, Self.narrowest)
+        rowLeft = ((width - row) / 2).rounded()
+        return CGSize(width: width, height: padding + tile + Self.nameHeight + 4 + Self.hintHeight + 12)
     }
 
     /// The middle of the selected app's tile, across the view.
@@ -107,7 +140,11 @@ final class SwitcherView: NSView {
     // MARK: Layout (top-left origin)
 
     private func tileRect(_ index: Int) -> CGRect {
-        CGRect(x: Self.padding + tile * CGFloat(index), y: Self.padding, width: tile, height: tile)
+        CGRect(x: rowLeft + tile * CGFloat(index), y: Self.padding, width: tile, height: tile)
+    }
+
+    private var hintLine: CGRect {
+        CGRect(x: 0, y: Self.padding + tile + Self.nameHeight + 4, width: bounds.width, height: Self.hintHeight)
     }
 
     /// Under the selected tile and centred on it, but free to be wider, within the panel.
@@ -124,8 +161,51 @@ final class SwitcherView: NSView {
             drawTile(item, in: tileRect(index), isSelected: index == selection.app)
         }
         guard items.indices.contains(selection.app) else { return }
-        drawText(items[selection.app].name, in: nameRect, font: .systemFont(ofSize: 13, weight: .medium),
+        let item = items[selection.app]
+        drawText(item.name, in: nameRect, font: .systemFont(ofSize: 13, weight: .medium),
                  color: .labelColor, alignment: .center)
+        draw(Self.hints(windowCount: item.windowCount, canQuit: item.canQuit,
+                        isChoosingWindow: selection.isChoosingWindow), in: hintLine)
+    }
+
+    // MARK: Hints
+
+    private static let keyHeight: CGFloat = 16
+    private static let keyGap: CGFloat = 3
+    private static let actionGap: CGFloat = 5
+    private static let hintGap: CGFloat = 16
+
+    private static func keyWidth(_ key: String) -> CGFloat {
+        max(keyHeight, ceil(textWidth(key, font: keyFont)) + 8)
+    }
+
+    private static func width(of hint: Hint) -> CGFloat {
+        let keys = hint.keys.map(keyWidth).reduce(0, +) + keyGap * CGFloat(hint.keys.count - 1)
+        return keys + actionGap + ceil(textWidth(hint.action, font: hintFont))
+    }
+
+    private static func width(of hints: [Hint]) -> CGFloat {
+        hints.map(width(of:)).reduce(0, +) + hintGap * CGFloat(max(hints.count - 1, 0))
+    }
+
+    /// Each key as a small cap followed by what it does, the whole line centred in `line`.
+    private func draw(_ hints: [Hint], in line: CGRect) {
+        var x = (line.midX - Self.width(of: hints) / 2).rounded()
+        let color = NSColor.secondaryLabelColor
+        for hint in hints {
+            for key in hint.keys {
+                let width = Self.keyWidth(key)
+                let cap = CGRect(x: x, y: (line.midY - Self.keyHeight / 2).rounded(), width: width, height: Self.keyHeight)
+                fill(cap, radius: 4, color: .labelColor.withAlphaComponent(0.1))
+                drawText(key, in: cap, font: Self.keyFont, color: color, alignment: .center)
+                x += width + Self.keyGap
+            }
+            x += Self.actionGap - Self.keyGap
+            let width = ceil(textWidth(hint.action, font: Self.hintFont))
+            drawText(hint.action, in: CGRect(x: x, y: line.minY, width: width + 1, height: line.height),
+                     font: Self.hintFont, color: color, alignment: .left)
+            x += width + Self.hintGap
+        }
     }
 
     private func drawTile(_ item: Item, in rect: CGRect, isSelected: Bool) {

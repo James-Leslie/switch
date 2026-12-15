@@ -189,3 +189,28 @@ import Testing
         }
     }
 }
+
+@Suite struct HintTests {
+    typealias Hint = SwitcherView.Hint
+
+    @Test func anAppWithSeveralWindowsShowsTheArrows() {
+        #expect(SwitcherView.hints(windowCount: 3, canQuit: true, isChoosingWindow: false)
+            == [Hint(keys: ["↑", "↓"], action: "Windows"), Hint(keys: ["Q"], action: "Quit")])
+    }
+
+    @Test func anAppWithOneWindowHasNoneToGoRound() {
+        #expect(SwitcherView.hints(windowCount: 1, canQuit: true, isChoosingWindow: false)
+            == [Hint(keys: ["Q"], action: "Quit")])
+    }
+
+    @Test func qClosesTheWindowBeingPreviewed() {
+        #expect(SwitcherView.hints(windowCount: 2, canQuit: true, isChoosingWindow: true)
+            == [Hint(keys: ["↑", "↓"], action: "Windows"), Hint(keys: ["Q"], action: "Close Window")])
+    }
+
+    @Test func finderIsNotOfferedToQuit() {
+        #expect(SwitcherView.hints(windowCount: 1, canQuit: false, isChoosingWindow: false).isEmpty)
+        #expect(SwitcherView.hints(windowCount: 1, canQuit: false, isChoosingWindow: true)
+            == [Hint(keys: ["Q"], action: "Close Window")])
+    }
+}

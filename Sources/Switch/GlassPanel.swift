@@ -99,6 +99,10 @@ func fill(_ rect: CGRect, radius: CGFloat, color: NSColor) {
     NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
 }
 
+func textWidth(_ text: String, font: NSFont) -> CGFloat {
+    (text as NSString).size(withAttributes: [.font: font]).width
+}
+
 /// One line, centred vertically in `rect`, cut short with an ellipsis if it won't fit.
 func drawText(_ text: String, in rect: CGRect, font: NSFont, color: NSColor, alignment: NSTextAlignment) {
     let style = NSMutableParagraphStyle()
