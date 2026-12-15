@@ -95,6 +95,10 @@ final class SwitcherView: NSView {
     private static let largestTile: CGFloat = 100
     private static let smallestTile: CGFloat = 48
     private static let nameHeight: CGFloat = 20
+    /// Where the tiles start: below the padding, with room for the hints above them.
+    private static let rowTop = padding + 10
+    /// How far the selected tile's highlight is in from its edges.
+    private static let highlightInset: CGFloat = 4
     private static let nameFont = NSFont.systemFont(ofSize: 13, weight: .medium)
     private static let hintFont = NSFont.systemFont(ofSize: 11)
     private static let keyFont = NSFont.systemFont(ofSize: 10, weight: .medium)
@@ -131,7 +135,7 @@ final class SwitcherView: NSView {
         let row = tile * CGFloat(items.count)
         let width = max(row + 2 * padding, Self.narrowest)
         rowLeft = ((width - row) / 2).rounded()
-        return CGSize(width: width, height: padding + tile + Self.nameHeight + 14)
+        return CGSize(width: width, height: Self.rowTop + tile + Self.nameHeight + 14)
     }
 
     /// The middle of the selected app's tile, across the view.
@@ -143,19 +147,19 @@ final class SwitcherView: NSView {
     private var iconInset: CGFloat { (tile * 0.14).rounded() }
 
     private func tileRect(_ index: Int) -> CGRect {
-        CGRect(x: rowLeft + tile * CGFloat(index), y: Self.padding, width: tile, height: tile)
+        CGRect(x: rowLeft + tile * CGFloat(index), y: Self.rowTop, width: tile, height: tile)
     }
 
-    /// The space between the top of the panel and the icons.
+    /// The space between the top of the panel and the selected tile's highlight.
     private var hintLine: CGRect {
-        CGRect(x: 0, y: 0, width: bounds.width, height: Self.padding + iconInset)
+        CGRect(x: 0, y: 0, width: bounds.width, height: Self.rowTop + Self.highlightInset)
     }
 
     /// Under the selected tile and centred on it, but free to be wider, within the panel.
     private func nameRect(for name: String) -> CGRect {
         let width = min(ceil(textWidth(name, font: Self.nameFont)) + 2, 240, bounds.width - 16)
         let left = min(max(selectedTileMidX - width / 2, 8), bounds.width - 8 - width)
-        return CGRect(x: left, y: Self.padding + tile, width: width, height: Self.nameHeight)
+        return CGRect(x: left, y: Self.rowTop + tile, width: width, height: Self.nameHeight)
     }
 
     // MARK: Drawing
@@ -213,7 +217,7 @@ final class SwitcherView: NSView {
 
     private func drawTile(_ item: Item, in rect: CGRect, isSelected: Bool) {
         if isSelected {
-            fill(rect.insetBy(dx: 4, dy: 4), radius: 16, color: .labelColor.withAlphaComponent(0.12))
+            fill(rect.insetBy(dx: Self.highlightInset, dy: Self.highlightInset), radius: 16, color: .labelColor.withAlphaComponent(0.12))
         }
         let icon = rect.insetBy(dx: iconInset, dy: iconInset)
         // One icon for each window, up to a point: the ones behind fainter, and peeking out
