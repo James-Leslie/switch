@@ -61,8 +61,7 @@ final class SwitcherPanel {
     }
 }
 
-/// The row of apps, with the selected one's name under it, and in the top right corner a
-/// quiet line of the keys that do something with it. An app with several windows is drawn as a
+/// The row of apps, with the selected one's name under it, and above the row a quiet line of the keys that do something with it. An app with several windows is drawn as a
 /// stack of its icon.
 final class SwitcherView: NSView {
     struct Item {
@@ -101,7 +100,7 @@ final class SwitcherView: NSView {
     private static let keyFont = NSFont.systemFont(ofSize: 10, weight: .medium)
     /// The panel is never too narrow for the longest line of hints.
     private static let narrowest = width(of: hints(windowCount: 2, canQuit: true, isChoosingWindow: true))
-        + 2 * (SwitcherPanel.cornerRadius - 4)
+        + 2 * padding
     /// The most icons in a stack, however many windows the app has.
     private static let deepestStack = 3
 
@@ -140,13 +139,16 @@ final class SwitcherView: NSView {
 
     // MARK: Layout (top-left origin)
 
+    /// How far an icon is in from the edges of its tile.
+    private var iconInset: CGFloat { (tile * 0.14).rounded() }
+
     private func tileRect(_ index: Int) -> CGRect {
         CGRect(x: rowLeft + tile * CGFloat(index), y: Self.padding, width: tile, height: tile)
     }
 
-    /// In the space above the row, ending clear of the panel's rounded corner.
+    /// The space between the top of the panel and the icons.
     private var hintLine: CGRect {
-        CGRect(x: 0, y: 4, width: bounds.width - SwitcherPanel.cornerRadius + 4, height: Self.keyHeight)
+        CGRect(x: 0, y: 0, width: bounds.width, height: Self.padding + iconInset)
     }
 
     /// Under the selected tile and centred on it, but free to be wider, within the panel.
@@ -189,9 +191,9 @@ final class SwitcherView: NSView {
         hints.map(width(of:)).reduce(0, +) + hintGap * CGFloat(max(hints.count - 1, 0))
     }
 
-    /// Each key as a small cap followed by what it does, the whole line at the right of `line`.
+    /// Each key as a small cap followed by what it does, the whole line centred in `line`.
     private func draw(_ hints: [Hint], in line: CGRect) {
-        var x = (line.maxX - Self.width(of: hints)).rounded()
+        var x = (line.midX - Self.width(of: hints) / 2).rounded()
         let color = NSColor.secondaryLabelColor
         for hint in hints {
             for key in hint.keys {
@@ -213,7 +215,7 @@ final class SwitcherView: NSView {
         if isSelected {
             fill(rect.insetBy(dx: 4, dy: 4), radius: 16, color: .labelColor.withAlphaComponent(0.12))
         }
-        let icon = rect.insetBy(dx: (tile * 0.14).rounded(), dy: (tile * 0.14).rounded())
+        let icon = rect.insetBy(dx: iconInset, dy: iconInset)
         // One icon for each window, up to a point: the ones behind fainter, and peeking out
         // above and to the right. The stack as a whole stays in the middle of the tile.
         let depth = min(max(item.windowCount, 1), Self.deepestStack)

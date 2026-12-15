@@ -9,7 +9,7 @@ and beautiful. It leaves moving and tiling windows to macOS.
   with a small preview of it under the row. Letting go of ⌘ goes to the window, as do
   Return and a click; Esc cancels, and goes back to the window that was in front. Q quits
   the selected app, or closes the window being previewed. A quick ⌘Tab switches without
-  the panel appearing. A quiet line in the top right shows ↑↓ (for an app with several
+  the panel appearing. A quiet line above the row shows ↑↓ (for an app with several
   windows) and what Q will do.
 - **Presence:** menu bar only, starts at login. Needs the Accessibility permission. Screen
   Recording is optional: it puts pictures of windows in the preview.

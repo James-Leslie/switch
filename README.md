@@ -19,7 +19,7 @@ in.
 **Q** quits the selected app. With one of its windows showing in the preview, it closes
 just that window.
 
-A quiet line in the switcher's top right corner shows these keys as they apply to the app
+A quiet line above the switcher's row shows these keys as they apply to the app
 selected.
 
 ## Install
