@@ -61,8 +61,8 @@ final class SwitcherPanel {
     }
 }
 
-/// The row of apps, with the selected one's name under it, and along the bottom a quiet
-/// line of the keys that do something with it. An app with several windows is drawn as a
+/// The row of apps, with the selected one's name under it, and in the top right corner a
+/// quiet line of the keys that do something with it. An app with several windows is drawn as a
 /// stack of its icon.
 final class SwitcherView: NSView {
     struct Item {
@@ -96,11 +96,12 @@ final class SwitcherView: NSView {
     private static let largestTile: CGFloat = 100
     private static let smallestTile: CGFloat = 48
     private static let nameHeight: CGFloat = 20
-    private static let hintHeight: CGFloat = 18
+    private static let nameFont = NSFont.systemFont(ofSize: 13, weight: .medium)
     private static let hintFont = NSFont.systemFont(ofSize: 11)
     private static let keyFont = NSFont.systemFont(ofSize: 10, weight: .medium)
     /// The panel is never too narrow for the longest line of hints.
-    private static let narrowest = width(of: hints(windowCount: 2, canQuit: true, isChoosingWindow: true)) + 2 * padding
+    private static let narrowest = width(of: hints(windowCount: 2, canQuit: true, isChoosingWindow: true))
+        + 2 * (SwitcherPanel.cornerRadius - 4)
     /// The most icons in a stack, however many windows the app has.
     private static let deepestStack = 3
 
@@ -131,7 +132,7 @@ final class SwitcherView: NSView {
         let row = tile * CGFloat(items.count)
         let width = max(row + 2 * padding, Self.narrowest)
         rowLeft = ((width - row) / 2).rounded()
-        return CGSize(width: width, height: padding + tile + Self.nameHeight + 4 + Self.hintHeight + 12)
+        return CGSize(width: width, height: padding + tile + Self.nameHeight + 14)
     }
 
     /// The middle of the selected app's tile, across the view.
@@ -143,13 +144,14 @@ final class SwitcherView: NSView {
         CGRect(x: rowLeft + tile * CGFloat(index), y: Self.padding, width: tile, height: tile)
     }
 
+    /// In the space above the row, ending clear of the panel's rounded corner.
     private var hintLine: CGRect {
-        CGRect(x: 0, y: Self.padding + tile + Self.nameHeight + 4, width: bounds.width, height: Self.hintHeight)
+        CGRect(x: 0, y: 4, width: bounds.width - SwitcherPanel.cornerRadius + 4, height: Self.keyHeight)
     }
 
     /// Under the selected tile and centred on it, but free to be wider, within the panel.
-    private var nameRect: CGRect {
-        let width = min(bounds.width - 16, 240)
+    private func nameRect(for name: String) -> CGRect {
+        let width = min(ceil(textWidth(name, font: Self.nameFont)) + 2, 240, bounds.width - 16)
         let left = min(max(selectedTileMidX - width / 2, 8), bounds.width - 8 - width)
         return CGRect(x: left, y: Self.padding + tile, width: width, height: Self.nameHeight)
     }
@@ -162,8 +164,7 @@ final class SwitcherView: NSView {
         }
         guard items.indices.contains(selection.app) else { return }
         let item = items[selection.app]
-        drawText(item.name, in: nameRect, font: .systemFont(ofSize: 13, weight: .medium),
-                 color: .labelColor, alignment: .center)
+        drawText(item.name, in: nameRect(for: item.name), font: Self.nameFont, color: .labelColor, alignment: .center)
         draw(Self.hints(windowCount: item.windowCount, canQuit: item.canQuit,
                         isChoosingWindow: selection.isChoosingWindow), in: hintLine)
     }
@@ -188,9 +189,9 @@ final class SwitcherView: NSView {
         hints.map(width(of:)).reduce(0, +) + hintGap * CGFloat(max(hints.count - 1, 0))
     }
 
-    /// Each key as a small cap followed by what it does, the whole line centred in `line`.
+    /// Each key as a small cap followed by what it does, the whole line at the right of `line`.
     private func draw(_ hints: [Hint], in line: CGRect) {
-        var x = (line.midX - Self.width(of: hints) / 2).rounded()
+        var x = (line.maxX - Self.width(of: hints)).rounded()
         let color = NSColor.secondaryLabelColor
         for hint in hints {
             for key in hint.keys {
